@@ -41,6 +41,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) // AI turns can run longer than the screen timeout
         ForgeEngine.start(this)
+        TestHook.register(this)
         bottom = showBottomScreen()
         val dualScreen = bottom != null
         setContent {

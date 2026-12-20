@@ -72,6 +72,7 @@ object Prompts {
             Log.e("Prompts", "Prompt on the main thread, cancelled: ${prompt.title}")
             return null
         }
+        Log.i(TestHook.TAG, "PROMPT $prompt")
         val p = Pending(prompt, CompletableFuture())
         pending = p
         _current.value = prompt

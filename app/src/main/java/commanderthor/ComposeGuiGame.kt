@@ -42,9 +42,11 @@ class ComposeGuiGame : AbstractGuiGame() {
     override fun showPromptMessage(playerView: PlayerView?, message: String?, card: CardView?) {
         cancelAwaitNextInput()
         prompt.value = message.orEmpty()
+        android.util.Log.i(TestHook.TAG, "MSG ${message?.replace('\n', ' ')}")
     }
     override fun updateButtons(owner: PlayerView?, label1: String, label2: String, enable1: Boolean, enable2: Boolean, focus1: Boolean) {
         buttons.value = Buttons(label1, label2, enable1, enable2)
+        android.util.Log.i(TestHook.TAG, "BUTTONS ${buttons.value}")
     }
     override fun updatePhase(saveState: Boolean) = bump()
     override fun updateTurn(player: PlayerView?) = bump()

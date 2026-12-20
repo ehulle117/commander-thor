@@ -51,11 +51,7 @@ private val Attacking = Color(0xFFE53935)
 
 /** Runs a player action on Forge's game thread, as Forge's own UIs do (it may block for prompts). */
 fun act(gui: ComposeGuiGame, action: (IGameController) -> Unit) =
-    ThreadUtil.invokeInGameThread {
-        val c = gui.gameController
-        android.util.Log.i("CT", "act: controller=${c?.javaClass?.simpleName} current=${gui.currentPlayer}")
-        c?.let(action)
-    }
+    ThreadUtil.invokeInGameThread { gui.gameController?.let(action) }
 
 // ---------------------------------------------------------------- top screen
 
@@ -196,7 +192,7 @@ fun CardChip(gui: ComposeGuiGame, c: CardUi) {
         Modifier.width(96.dp)
             .border(BorderStroke(if (c.selectable || c.chosen || c.attacking) 2.dp else 1.dp, border), RoundedCornerShape(4.dp))
             .background(if (c.tapped) Color(0xFF2A2A2A) else Color(0xFF3A3F4A), RoundedCornerShape(4.dp))
-            .combinedClickable(onClick = { act(gui) { android.util.Log.i("CT", "selectCard ${c.name} -> ${it.selectCard(c.view, null, null)}") } },
+            .combinedClickable(onClick = { act(gui) { it.selectCard(c.view, null, null) } },
                 onLongClick = { GameSession.detail.value = c.view })
             .padding(3.dp)
     ) {

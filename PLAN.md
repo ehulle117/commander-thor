@@ -5,7 +5,7 @@ opponents), designed for the AYN Thor's two screens and usable on other
 dual-screen Android handhelds. Users can import their own decklists and pick
 from a built-in library of Commander precons.
 
-Status: **Phase 1 done** (2026-12-20). The app skeleton runs on the Thor and GitHub Actions builds the APK. Next: Phase 2. Phase 0 results are in [spikes/phase0/README.md](spikes/phase0/README.md).
+Status: **Phase 2 done** (2026-12-20). You can play a full game against 3 AI precons with a plain UI. Next: Phase 3. Phase 0 results are in [spikes/phase0/README.md](spikes/phase0/README.md).
 
 ---
 
@@ -159,7 +159,7 @@ Each phase ends with something runnable on the Thor.
 |---|---|---|
 | 0 | **Spikes** (de-risk) | (a) Forge's engine runs a full 4-AI Commander game headless inside an Android app on the Thor, and we record the turn times. (b) A `Presentation` on the Thor's bottom screen receives touch. **Done 2026-12-20: both pass.** Release build: 1.4 s per AI turn on average, 6.5 s at worst, 367 MB of a 512 MB heap. |
 | 1 | **Skeleton** | Gradle project, Forge dependency pinned, resources unpacked, GitHub Actions builds a release APK. **Done 2026-12-20:** the card bundle is 23 MB (not 473 MB), and on the Thor it unpacks in 0.4 s and loads 33,943 cards in 4.3 s. |
-| 2 | **Playable game, ugly UI** | 1 human vs. 3 AI using 4 precons. Every engine prompt (`IGuiGame` methods) gets a basic Compose UI. You can finish a game. |
+| 2 | **Playable game, ugly UI** | 1 human vs. 3 AI using 4 precons. Every engine prompt (`IGuiGame` methods) gets a basic Compose UI. You can finish a game. **Done 2026-12-20:** a 47-turn game (20 min) ran to game over on a dual-display emulator with no crashes. Tested: mulligan, lands, casting the commander, auto mana payment, targeting (equip), attacking a chosen player, triggers, choice and vote dialogs, reveals, yes/no, discard to hand size, no-block. On the Thor: start, mulligan, AI turns, land, casting. Not yet tested: blocking with a creature, damage split, ordering, number input, paying mana by tapping lands. AI choices ("X picked White") each need an OK, as in Forge's desktop app; Phase 5 can make them non-blocking. |
 | 3 | **Decks** | Precon browser, text/file import with a report, legality check, choosing opponents' decks. |
 | 4 | **Dual-screen UX** | The board and hand layouts from §4, focus navigation with the controller, card zoom, Scryfall images with a cache. |
 | 5 | **Polish** | Auto-yield and game speed, save and resume a game in progress, a single-screen layout for phones, a release APK on GitHub. |

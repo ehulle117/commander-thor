@@ -1,0 +1,72 @@
+package commanderthor
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.util.Log
+
+/**
+ * Lets a developer drive a game from a computer, for testing without touching the device:
+ *   adb shell am broadcast -a commanderthor.TEST --es c "card:Island"
+ * Commands: start:<deck>, ok, cancel, card:<name>, player:<name>, answer:<n,n,...|null>, text:<s>, state.
+ * Prompts and board state are written to logcat under the tag "CT".
+ * Only the adb shell (and the system) can send it: the receiver requires android.permission.DUMP.
+ */
+object TestHook : BroadcastReceiver() {
+    const val TAG = "CT"
+
+    fun register(context: Context) {
+        context.applicationContext.registerReceiver(this, IntentFilter("commanderthor.TEST"),
+            android.Manifest.permission.DUMP, null, Context.RECEIVER_EXPORTED)
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        val cmd = intent.getStringExtra("c") ?: return
+        val arg = cmd.substringAfter(':', "")
+        val gui = GameSession.gui.value
+        val board = GameSession.board.value
+        Log.i(TAG, "> $cmd")
+        when (cmd.substringBefore(':')) {
+            "start" -> GameSession.precons.firstOrNull { it.contains(arg, ignoreCase = true) }?.let { GameSession.start(it) }
+            "ok" -> gui?.let { g -> act(g) { it.selectButtonOk() } }
+            "cancel" -> gui?.let { g -> act(g) { it.selectButtonCancel() } }
+            "card" -> {
+                val cards = board?.let { b -> b.hand + b.players.flatMap { it.command + it.permanents + it.lands } }.orEmpty()
+                val c = cards.firstOrNull { it.name.contains(arg, ignoreCase = true) }
+                if (c == null || gui == null) Log.i(TAG, "no card '$arg'")
+                else act(gui) { Log.i(TAG, "selectCard ${c.name} -> ${it.selectCard(c.view, null, null)}") }
+            }
+            "player" -> board?.players?.firstOrNull { it.name.contains(arg, ignoreCase = true) }?.let { p ->
+                gui?.let { g -> act(g) { it.selectPlayer(p.view, null) } }
+            }
+            "answer" -> Prompts.answer(
+                when (val p = Prompts.current.value) {
+                    null -> null
+                    else -> if (arg == "null") null else {
+                        val nums = arg.split(',').filter { it.isNotBlank() }.map { it.trim().toInt() }
+                        if (p is Prompt.Options) nums.single() else nums
+                    }
+                })
+            "text" -> Prompts.answer(arg)
+            "state" -> logState()
+        }
+    }
+
+    fun logState() {
+        val b = GameSession.board.value ?: run { Log.i(TAG, "no game"); return }
+        val g = GameSession.gui.value
+        Log.i(TAG, "turn ${b.turn} ${b.phase} | prompt: ${g?.prompt?.value?.replace('\n', ' ')} | buttons: ${g?.buttons?.value}")
+        b.players.forEach { p ->
+            Log.i(TAG, "${p.name} life ${p.life} ${p.counters} hand ${p.hand} lib ${p.library} | " +
+                (p.command + p.permanents + p.lands).joinToString { c ->
+                    (if (c.count > 1) "${c.count}x " else "") + c.name + (if (c.stats.isNotEmpty()) " [${c.stats}]" else "") +
+                        (if (c.tapped) " (T)" else "") + (if (c.selectable) " *" else "") + (if (c.attacking) " ATK" else "")
+                })
+        }
+        Log.i(TAG, "hand: " + b.hand.joinToString { it.name + if (it.selectable) " *" else "" })
+        if (b.stack.isNotEmpty()) Log.i(TAG, "stack: " + b.stack.joinToString(" | ") { it.text })
+        Prompts.current.value?.let { Log.i(TAG, "PENDING ${it.toString().replace('\n', ' ')}") }
+        if (b.gameOver) Log.i(TAG, "GAME OVER winner=${b.winner}")
+    }
+}
