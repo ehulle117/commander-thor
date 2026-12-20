@@ -20,7 +20,7 @@ Status: **planning** (2026-12-20). Nothing is built yet.
 - Still works on a single-screen phone (both panes on one screen).
 
 **Non-goals for v1** (add only if wanted later)
-- Online or local multiplayer between humans.
+- Online or local multiplayer between humans (planned for later: Phase 6).
 - A deck builder beyond import plus basic edits (swap commander, add or remove cards).
 - Formats other than Commander.
 - Shipping card art inside the app (see §6).
@@ -165,6 +165,7 @@ Each phase ends with something runnable on the Thor.
 | 3 | **Decks** | Precon browser, text/file import with a report, legality check, choosing opponents' decks. |
 | 4 | **Dual-screen UX** | The board and hand layouts from §4, focus navigation with the controller, card zoom, Scryfall images with a cache. |
 | 5 | **Polish** | Auto-yield and game speed, save and resume a game in progress, a single-screen layout for phones, a release APK on GitHub. |
+| 6 | **Human multiplayer** (later) | To be planned once v1 is done. |
 
 ## 8. Risks and open questions
 
@@ -177,7 +178,8 @@ Each phase ends with something runnable on the Thor.
 | GPL-3.0 obligations | The repo stays public under GPL-3.0, and the APK links to the source. |
 | Unimplemented or new cards in user decks | The import report flags them. Card support updates when we bump the Forge tag. |
 
-**Decisions for you (defaults in bold):**
-1. Opponents: **3 AI only in v1**, or local pass-and-play with humans too?
-2. Engine: **Forge engine with our own UI**, or an online-only XMage client for your Tars server?
-3. Which other dual-screen devices to test besides the Thor (Retroid Pocket Dual, Anbernic RG DS)? **Thor only, with the one-screen fallback for the rest.**
+## 9. Decisions (made 2026-12-20)
+
+1. **Opponents:** v1 is 3 AI only. Human multiplayer comes later, as a phase after Phase 5.
+2. **Engine:** Forge's engine with our own UI. Playing offline is a requirement, which rules out the XMage client.
+3. **Devices:** test on the AYN Thor only. Other devices rely on the single-screen fallback.
