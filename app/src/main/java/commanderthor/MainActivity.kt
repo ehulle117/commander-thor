@@ -4,6 +4,7 @@ import android.app.Presentation
 import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -35,10 +36,10 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
  */
 class MainActivity : ComponentActivity() {
     private var bottom: Presentation? = null
-    private var lastKey by mutableStateOf("none")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) // AI turns can run longer than the screen timeout
         ForgeEngine.start(this)
         bottom = showBottomScreen()
         val dualScreen = bottom != null
@@ -82,41 +83,18 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Consumes every gamepad button: Android turns unconsumed ones into other keys
-     * (B -> Back, which closes the app). Real controls come in Phase 4.
+     * (B -> Back, which closes the app). For now A = OK and B = Cancel; full controls come in Phase 4.
      */
     private fun onKey(e: KeyEvent): Boolean {
         if (!KeyEvent.isGamepadButton(e.keyCode)) return false
-        if (e.action == KeyEvent.ACTION_DOWN) lastKey = KeyEvent.keyCodeToString(e.keyCode)
-        return true
-    }
-
-    @Composable
-    private fun TopScreen() {
-        val state by ForgeEngine.state.collectAsStateWithLifecycle()
-        Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Commander Thor", style = MaterialTheme.typography.displaySmall)
-            Text(
-                when (val s = state) {
-                    is ForgeEngine.State.Loading -> "${s.step}…"
-                    is ForgeEngine.State.Ready ->
-                        "Engine ready: ${"%,d".format(s.cards)} cards, ${s.precons} Commander precons " +
-                            "(unpack ${s.unpackMs} ms, load ${s.initMs} ms)"
-                    is ForgeEngine.State.Failed -> "Engine failed:\n${s.error}"
-                },
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
-    }
-
-    @Composable
-    private fun BottomScreen() {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Bottom screen", style = MaterialTheme.typography.headlineMedium)
-                Text("Last button: $lastKey", Modifier.fillMaxWidth().padding(top = 8.dp),
-                    style = MaterialTheme.typography.bodyLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        val gui = GameSession.gui.value
+        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 && gui != null && Prompts.current.value == null) {
+            when (e.keyCode) {
+                KeyEvent.KEYCODE_BUTTON_A -> if (gui.buttons.value.okEnabled) act(gui) { it.selectButtonOk() }
+                KeyEvent.KEYCODE_BUTTON_B -> if (gui.buttons.value.cancelEnabled) act(gui) { it.selectButtonCancel() }
             }
         }
+        return true
     }
 
     @Composable

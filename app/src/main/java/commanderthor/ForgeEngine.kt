@@ -1,6 +1,12 @@
 package commanderthor
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import forge.gamemodes.match.HostedMatch
+import forge.util.FSerializableFunction
+import java.util.concurrent.CountDownLatch
 import forge.gui.GuiBase
 import forge.gui.interfaces.IGuiBase
 import forge.localinstance.properties.ForgePreferences
@@ -25,6 +31,10 @@ object ForgeEngine {
 
     @Volatile private var started = false
 
+    /** Forge's assets dir (holds res/); set before the engine reports Ready. */
+    lateinit var dataDir: File
+        private set
+
     fun start(context: Context) {
         if (started) return
         started = true
@@ -41,6 +51,7 @@ object ForgeEngine {
 
     private fun load(context: Context) {
         val dir = File(context.filesDir, "forge")
+        dataDir = dir
         var t0 = System.nanoTime()
         val tagFile = File(dir, "res/forge-tag.txt")
         if (!tagFile.exists() || tagFile.readText().trim() != BuildConfig.FORGE_TAG) {
@@ -52,11 +63,17 @@ object ForgeEngine {
 
         _state.value = State.Loading("Loading cards")
         t0 = System.nanoTime()
-        GuiBase.setInterface(headlessGui(dir.path + "/"))
+        GuiBase.setInterface(androidGui(dir.path + "/"))
         GuiBase.setIsAndroid(true)
         // Random-deck generation data isn't shipped (precons and imported decks only).
         FModel.initialize(null, Function<ForgePreferences, Void?> {
-            it.setPref(ForgePreferences.FPref.DECKGEN_CARDBASED, false); null
+            it.setPref(ForgePreferences.FPref.DECKGEN_CARDBASED, false)
+            it.setPref(ForgePreferences.FPref.PLAYER_NAME, "You") // else Forge asks for a name before the first game
+            it.setPref(ForgePreferences.FPref.UI_RECORD_REPLAYS, false) // the recorder needs Netty, which isn't shipped
+            // Desktop-style "pick from the card panels" for every zone; off = board and hand are clickable,
+            // other zones and revealed cards come as lists (what Forge's mobile UI does too).
+            it.setPref(ForgePreferences.FPref.UI_SELECT_FROM_CARD_DISPLAYS, false)
+            null
         })
         val initMs = (System.nanoTime() - t0) / 1_000_000
 
@@ -83,18 +100,66 @@ object ForgeEngine {
         }
     }
 
-    // ponytail: no-op GUI until Phase 2 plugs in the real IGuiGame; only what engine start-up needs.
-    private fun headlessGui(assetsDir: String): IGuiBase =
+    private val main = Handler(Looper.getMainLooper())
+    private fun onMain() = Looper.myLooper() == Looper.getMainLooper()
+
+    /**
+     * Forge's platform layer (IGuiBase). The methods a Commander game uses run the UI thread
+     * and ask the player through [Prompts]; the rest (skins, sound, downloads, other modes)
+     * return a default.
+     */
+    private fun androidGui(assetsDir: String): IGuiBase =
         Proxy.newProxyInstance(IGuiBase::class.java.classLoader, arrayOf(IGuiBase::class.java)) { proxy, m, args ->
             when (m.name) {
                 "getAssetsDir" -> assetsDir
                 "getCurrentVersion" -> BuildConfig.FORGE_TAG.removePrefix("forge-")
                 "getUserAgent" -> "commander-thor"
-                "invokeInEdtNow", "invokeInEdtLater", "invokeInEdtAndWait" -> { (args[0] as Runnable).run(); null }
-                "runBackgroundTask" -> { (args[1] as Runnable).run(); null }
+                "isLibgdxPort" -> false
+                "isRunningOnDesktop" -> false
+                "isGuiThread" -> onMain()
+                "invokeInEdtNow", "invokeInEdtLater" -> {
+                    val r = args[0] as Runnable
+                    if (onMain()) r.run() else main.post(r); null
+                }
+                "invokeInEdtAndWait" -> {
+                    val r = args[0] as Runnable
+                    if (onMain()) r.run() else CountDownLatch(1).also { l -> main.post { try { r.run() } finally { l.countDown() } } }.await()
+                    null
+                }
+                "runBackgroundTask" -> { Thread(args[1] as Runnable, "forge-bg").start(); null }
+                "getNewGuiGame" -> ComposeGuiGame()
+                "hostMatch" -> HostedMatch()
+                "getChoices" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    Prompts.choose(args[0] as String, args[1] as Int, args[2] as Int, (args[3] as Collection<Any?>).toList(),
+                        args[5] as FSerializableFunction<Any?, String>?)
+                }
+                "order" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    Prompts.order(args[0] as String, args[1] as String, args[4] as List<Any?>, args[5] as List<Any?>?,
+                        args[2] as Int, args[3] as Int)
+                }
+                "chooseCard" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    Prompts.choose(args[1] as String, 0, 1, args[2] as List<Any?>).firstOrNull()
+                }
+                "showOptionDialog" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    Prompts.options(args[1] as String? ?: "", args[0] as String, args[3] as List<String>)
+                }
+                "showInputDialog" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    Prompts.ask(Prompt.Input(args[1] as String? ?: "", args[0] as String, args[3] as String? ?: "",
+                        (args[4] as List<String>?).orEmpty(), args[5] as Boolean))
+                }
+                // Forge shows its own errors this way: surface them rather than swallow them.
+                "showBugReportDialog" -> {
+                    Log.e("Forge", "${args[0]}\n${args[1]}")
+                    Prompts.options(args[0] as String, args[1] as String, listOf("OK")); null
+                }
                 "hashCode" -> System.identityHashCode(proxy)
                 "equals" -> proxy === args[0]
-                "toString" -> "HeadlessGui"
+                "toString" -> "AndroidGui"
                 else -> when (m.returnType) {
                     java.lang.Boolean.TYPE -> false
                     Integer.TYPE -> 0
