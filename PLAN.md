@@ -5,7 +5,7 @@ opponents), designed for the AYN Thor's two screens and usable on other
 dual-screen Android handhelds. Users can import their own decklists and pick
 from a built-in library of Commander precons.
 
-Status: **Phase 0 done** (2026-12-20). Both spikes passed; see [spikes/phase0/README.md](spikes/phase0/README.md). Next: Phase 1.
+Status: **Phase 1 done** (2026-12-20). The app skeleton runs on the Thor and GitHub Actions builds the APK. Next: Phase 2. Phase 0 results are in [spikes/phase0/README.md](spikes/phase0/README.md).
 
 ---
 
@@ -158,7 +158,7 @@ Each phase ends with something runnable on the Thor.
 | # | Phase | Done when |
 |---|---|---|
 | 0 | **Spikes** (de-risk) | (a) Forge's engine runs a full 4-AI Commander game headless inside an Android app on the Thor, and we record the turn times. (b) A `Presentation` on the Thor's bottom screen receives touch. **Done 2026-12-20: both pass.** Release build: 1.4 s per AI turn on average, 6.5 s at worst, 367 MB of a 512 MB heap. |
-| 1 | **Skeleton** | Gradle project, Forge dependency pinned, resources unpacked, GitHub Actions builds a debug APK. |
+| 1 | **Skeleton** | Gradle project, Forge dependency pinned, resources unpacked, GitHub Actions builds a release APK. **Done 2026-12-20:** the card bundle is 23 MB (not 473 MB), and on the Thor it unpacks in 0.4 s and loads 33,943 cards in 4.3 s. |
 | 2 | **Playable game, ugly UI** | 1 human vs. 3 AI using 4 precons. Every engine prompt (`IGuiGame` methods) gets a basic Compose UI. You can finish a game. |
 | 3 | **Decks** | Precon browser, text/file import with a report, legality check, choosing opponents' decks. |
 | 4 | **Dual-screen UX** | The board and hand layouts from §4, focus navigation with the controller, card zoom, Scryfall images with a cache. |

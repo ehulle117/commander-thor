@@ -1,0 +1,30 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      # Forge engine jars + card-data bundle: rebuilt only when the Forge tag or the script changes.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.m2/repository
+            .forge/forge-res-*.zip
+          key: forge-${{ hashFiles('scripts/build-forge.sh') }}
+      - run: scripts/build-forge.sh
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: commander-thor-apk
+          path: app/build/outputs/apk/release/app-release.apk
