@@ -5,7 +5,7 @@ opponents), designed for the AYN Thor's two screens and usable on other
 dual-screen Android handhelds. Users can import their own decklists and pick
 from a built-in library of Commander precons.
 
-Status: **planning** (2026-12-20). Nothing is built yet.
+Status: **Phase 0 done** (2026-12-20). Both spikes passed; see [spikes/phase0/README.md](spikes/phase0/README.md). Next: Phase 1.
 
 ---
 
@@ -95,10 +95,8 @@ Both screens read the same view model.
   the hand and controls.
 - **No second display** (a phone, or the Thor's bottom screen off): one screen,
   split into two panes, with the hand as a bottom sheet.
-- **Touch on the bottom screen:** check on real hardware early (Phase 0). If
-  `Presentation` touch input misbehaves on the Thor, the fallback is a second
-  `Activity` launched with `ActivityOptions.setLaunchDisplayId`. Other Thor
-  dual-screen apps (PokeDaisy, GBA DS) show this can work.
+- **Touch on the bottom screen:** tested in Phase 0. A `Presentation` on
+  display 4 receives real multi-touch, so no fallback is needed.
 
 **Top screen (board):** your battlefield across the bottom half. The three
 opponents sit in a row on top, each with life, commander damage, poison, cards
@@ -159,7 +157,7 @@ Each phase ends with something runnable on the Thor.
 
 | # | Phase | Done when |
 |---|---|---|
-| 0 | **Spikes** (de-risk) | (a) Forge's engine runs a full 4-AI Commander game headless inside an Android app on the Thor, and we record the turn times. (b) A `Presentation` on the Thor's bottom screen receives touch. |
+| 0 | **Spikes** (de-risk) | (a) Forge's engine runs a full 4-AI Commander game headless inside an Android app on the Thor, and we record the turn times. (b) A `Presentation` on the Thor's bottom screen receives touch. **Done 2026-12-20: both pass.** Release build: 1.4 s per AI turn on average, 6.5 s at worst, 367 MB of a 512 MB heap. |
 | 1 | **Skeleton** | Gradle project, Forge dependency pinned, resources unpacked, GitHub Actions builds a debug APK. |
 | 2 | **Playable game, ugly UI** | 1 human vs. 3 AI using 4 precons. Every engine prompt (`IGuiGame` methods) gets a basic Compose UI. You can finish a game. |
 | 3 | **Decks** | Precon browser, text/file import with a report, legality check, choosing opponents' decks. |
@@ -171,10 +169,13 @@ Each phase ends with something runnable on the Thor.
 
 | Risk | Mitigation |
 |---|---|
-| Forge's AI is slow with 4 players on a phone CPU | Measured in Phase 0. The Thor's Snapdragon 8 Gen 2 should cope. Fallback: AI time limits and auto-yield. |
+| Forge's AI is slow with 4 players on a phone CPU | Measured in Phase 0: a 0.95 s median turn and 6.5 s worst, in release builds only (debug builds are 6 to 10 times slower). Add a "thinking…" indicator and auto-yield. |
+| Heap is tight (367 of 512 MB in an AI-only game) | Keep the card image cache small or off the Java heap. Re-measure in Phase 4. |
+| Thor buttons: Android turns unhandled B into Back (closing the app), the D-pad arrives as hat axes, and key focus follows the last-touched screen | Consume every gamepad key. Handle hat axes. Send keys from both windows to one handler. See the Phase 0 results. |
+| Forge `res/` is 473 MB and about 57k files | Phase 1: copy only the folders Commander needs and unpack them on first run. Build archives with `COPYFILE_DISABLE=1` (macOS `._*` files break Forge). |
 | Forge's internal APIs change between releases | Pin a tag. Upgrade on purpose, with a smoke-test game in CI. |
 | `forge-gui` pulls in desktop-only code | `forge-gui-android` already builds it for Android, so copy its Gradle setup. |
-| Bottom-screen touch input differs between devices | Phase 0 spike, plus a single-screen fallback. |
+| Bottom-screen touch input differs between devices | Works on the Thor with `Presentation` (Phase 0, including multi-touch). Other devices use the single-screen fallback. |
 | GPL-3.0 obligations | The repo stays public under GPL-3.0, and the APK links to the source. |
 | Unimplemented or new cards in user decks | The import report flags them. Card support updates when we bump the Forge tag. |
 
