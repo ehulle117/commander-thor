@@ -1,0 +1,183 @@
+# Commander Thor — Plan
+
+An Android app for 4-player Magic: The Gathering Commander games (you vs. 3 AI
+opponents), designed for the AYN Thor's two screens and usable on other
+dual-screen Android handhelds. Users can import their own decklists and pick
+from a built-in library of Commander precons.
+
+Status: **planning** (2026-12-20). Nothing is built yet.
+
+---
+
+## 1. Goals and non-goals
+
+**Goals (v1)**
+- Offline 4-player Commander: 1 human + 3 AI, full rules enforcement.
+- Uses both screens: the battlefield on top, your hand and your choices on the bottom.
+- Works with the Thor's buttons and stick, and with touch on both screens.
+- Deck import: paste text, or a file (`.txt`, `.dck`, `.dek`, Moxfield/Archidekt export).
+- Built-in precon library covering nearly all Commander precons.
+- Still works on a single-screen phone (both panes on one screen).
+
+**Non-goals for v1** (add only if wanted later)
+- Online or local multiplayer between humans.
+- A deck builder beyond import plus basic edits (swap commander, add or remove cards).
+- Formats other than Commander.
+- Shipping card art inside the app (see §6).
+
+## 2. The key decision: don't write a rules engine
+
+Magic has more than 30,000 unique cards. Writing a rules engine and AI for them
+would take years. Two mature open-source engines already exist:
+
+| | **Forge** (Card-Forge/forge) | **XMage** (magefree/mage) |
+|---|---|---|
+| License | GPL-3.0 | MIT |
+| Runs on Android today | **Yes**: ships `forge-gui-android` | No: client/server on desktop JVM |
+| Commander + multiplayer AI | Yes | Yes |
+| Card coverage | ~34,500 card scripts | Similar |
+| Commander precons included | **184** `.dck` files in `forge-gui/res/quest/commanderprecons` | No |
+| Deck text parser | `forge.deck.DeckRecognizer` | Yes |
+| Activity | Pushed 2026-12-20, release 2.0.16 on 2026-11-11 | Pushed 2026-12-20 |
+
+**Decision: embed Forge's engine (`forge-core`, `forge-game`, `forge-ai`, and the
+non-UI parts of `forge-gui`) and write our own dual-screen UI.**
+
+Your complaints about Forge were about its app, not its rules engine. We keep the
+engine and replace everything you see. Forge's UI already sits behind interfaces
+(`forge.gui.interfaces.IGuiBase`, `forge.gui.interfaces.IGuiGame`,
+`forge.gamemodes.match.AbstractGuiGame`), so a new front end plugs in where
+Forge's desktop and mobile UIs do.
+
+Consequence: **Commander Thor must be GPL-3.0**, with its source kept public
+(it already is).
+
+*Fallback:* an XMage client that connects to a server, such as the Playmat/XMage
+server already running on Tars. It would be online-only, so it stays a v2 option.
+
+## 3. Architecture
+
+```
+┌───────────────────────── Android app (Kotlin) ─────────────────────────┐
+│  UI: Jetpack Compose                                                     │
+│   ├─ TopScreen    : 4-player battlefield, life totals, stack, log        │
+│   └─ BottomScreen : your hand, prompts/choices, mana, zoomed card       │
+│  ComposeGuiGame : implements IGuiGame → maps engine prompts to UI state │
+│  DeckRepository : imported decks + precons (.dck files in app storage)  │
+│  CardImages     : Scryfall fetch-on-demand + disk cache                 │
+├──────────────────────────────────────────────────────────────────────────┤
+│  Forge engine (Java libraries, Maven): forge-core, forge-game, forge-ai │
+│  + Forge res/ (card scripts, editions, precons) unpacked on first run   │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Language and UI:** Kotlin, Jetpack Compose, one Gradle module. Forge is a
+  dependency built from a pinned git tag (start with `forge-2.0.16`). We do not
+  copy its source into this repo.
+- **Threading:** the engine runs on its own thread and blocks waiting for player
+  input (that is how `PlayerControllerHuman` works). `ComposeGuiGame` posts each
+  prompt to a `StateFlow`, and the UI completes it. Forge's mobile UI already
+  works this way, so we can borrow its approach.
+- **Storage:** decks are plain `.dck` files (Forge's format), so there is no
+  database. Settings use DataStore.
+- **Min SDK:** Android 13 (the Thor ships with it). Older devices are YAGNI for now.
+
+## 4. Dual-screen design
+
+Thor screens: top **6" 1920×1080, 120 Hz**; bottom **3.92" 1240×1080 (near-square), 60 Hz**.
+
+**How we use two screens:** the main `Activity` runs on the top display. A
+`Presentation` (Android's API for drawing on a secondary display) draws the
+bottom screen. We find it with `DisplayManager.getDisplays(DISPLAY_CATEGORY_PRESENTATION)`.
+Both screens read the same view model.
+
+- **Second display found:** the top screen shows the board and the bottom shows
+  the hand and controls.
+- **No second display** (a phone, or the Thor's bottom screen off): one screen,
+  split into two panes, with the hand as a bottom sheet.
+- **Touch on the bottom screen:** check on real hardware early (Phase 0). If
+  `Presentation` touch input misbehaves on the Thor, the fallback is a second
+  `Activity` launched with `ActivityOptions.setLaunchDisplayId`. Other Thor
+  dual-screen apps (PokeDaisy, GBA DS) show this can work.
+
+**Top screen (board):** your battlefield across the bottom half. The three
+opponents sit in a row on top, each with life, commander damage, poison, cards
+in hand, and library size. In the middle are the stack and the active phase.
+Tapping a permanent zooms it on the bottom screen.
+
+**Bottom screen (you):** your hand as a fan, then the current prompt ("Choose
+targets", "Declare attackers", and so on) with large buttons: OK, Cancel, Pass
+priority, End turn. It also shows the mana pool, your command zone, and the
+zoomed card.
+
+**Controls:** D-pad or stick moves focus. A confirms, B cancels or goes back.
+X passes priority, Y zooms. L1/R1 switch zones. Start opens the menu. Touch
+works everywhere.
+
+**Pace:** AI turns in 4-player games are slow to watch. Add an "auto-yield"
+setting (Forge supports it) and a log you can read on the top screen.
+
+## 5. Decks
+
+**Precons (built in):** Forge's 184 Commander precon `.dck` files ship inside
+Forge's resources, so we get them for free and they update with each Forge
+release. For comparison, MTGJSON's `DeckList.json` has **206** "Commander Deck"
+entries, up to Nov 2026. Some of those are Collector's Edition duplicates of the
+same list. A one-off script in Phase 3 compares the two and fills real gaps from
+MTGJSON, converting each deck to `.dck`.
+
+**User decks (import):**
+1. Paste text or pick a file. The text goes to Forge's `DeckRecognizer`, which
+   reads `1 Sol Ring` style lines, with or without set codes, and section
+   headers such as `Commander` and `Sideboard`.
+2. We show an import report listing unknown cards and cards with no Forge script
+   (unimplemented cards), then let the user fix or drop them.
+3. We check Commander legality: 100 cards, singleton, color identity, and the
+   commander is legendary or "can be your commander". Forge already has this
+   check (`DeckFormat.Commander`).
+4. Optional later: import from a Moxfield or Archidekt URL using their public
+   deck JSON. Pasting the exported text covers the same need first.
+
+**Opponents:** each AI seat picks a random precon, or one the user chooses.
+
+## 6. Card images and IP
+
+- **Don't bundle images.** Fetch them on demand from the Scryfall API by set and
+  collector number. Cache them on disk, and offer an optional "download images
+  for my decks" button. Follow Scryfall's rules: a User-Agent header, under
+  10 requests per second, and image URLs must not be changed.
+- **Card frames when offline:** if an image hasn't been cached, draw a plain
+  text card (name, cost, type, P/T, rules text) from Forge's card data.
+- This is a free, non-commercial fan project in the spirit of WotC's Fan Content
+  Policy. No WotC logos, no Play Store listing that uses "Magic: The Gathering"
+  branding, and no paid features. Distribute it through GitHub releases and
+  Obtainium, as with the other Thor apps.
+
+## 7. Phases
+
+Each phase ends with something runnable on the Thor.
+
+| # | Phase | Done when |
+|---|---|---|
+| 0 | **Spikes** (de-risk) | (a) Forge's engine runs a full 4-AI Commander game headless inside an Android app on the Thor, and we record the turn times. (b) A `Presentation` on the Thor's bottom screen receives touch. |
+| 1 | **Skeleton** | Gradle project, Forge dependency pinned, resources unpacked, GitHub Actions builds a debug APK. |
+| 2 | **Playable game, ugly UI** | 1 human vs. 3 AI using 4 precons. Every engine prompt (`IGuiGame` methods) gets a basic Compose UI. You can finish a game. |
+| 3 | **Decks** | Precon browser, text/file import with a report, legality check, choosing opponents' decks. |
+| 4 | **Dual-screen UX** | The board and hand layouts from §4, focus navigation with the controller, card zoom, Scryfall images with a cache. |
+| 5 | **Polish** | Auto-yield and game speed, save and resume a game in progress, a single-screen layout for phones, a release APK on GitHub. |
+
+## 8. Risks and open questions
+
+| Risk | Mitigation |
+|---|---|
+| Forge's AI is slow with 4 players on a phone CPU | Measured in Phase 0. The Thor's Snapdragon 8 Gen 2 should cope. Fallback: AI time limits and auto-yield. |
+| Forge's internal APIs change between releases | Pin a tag. Upgrade on purpose, with a smoke-test game in CI. |
+| `forge-gui` pulls in desktop-only code | `forge-gui-android` already builds it for Android, so copy its Gradle setup. |
+| Bottom-screen touch input differs between devices | Phase 0 spike, plus a single-screen fallback. |
+| GPL-3.0 obligations | The repo stays public under GPL-3.0, and the APK links to the source. |
+| Unimplemented or new cards in user decks | The import report flags them. Card support updates when we bump the Forge tag. |
+
+**Decisions for you (defaults in bold):**
+1. Opponents: **3 AI only in v1**, or local pass-and-play with humans too?
+2. Engine: **Forge engine with our own UI**, or an online-only XMage client for your Tars server?
+3. Which other dual-screen devices to test besides the Thor (Retroid Pocket Dual, Anbernic RG DS)? **Thor only, with the one-screen fallback for the rest.**
