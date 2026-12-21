@@ -299,6 +299,7 @@ two games — one played to the end, lost on turn 44):
   "Card: Select target …"; command-zone bookkeeping effects ("X's Adventure")
   are hidden; the details hint names Y.
 - L2/R2: the Thor's physical triggers switch tabs (checked by the user).
-- Still open: on a fresh
-  launch the first D-pad press lands on the "You" deck row, not Resume.
+- Launch focus: the first D-pad press on a fresh launch lands on Resume. (An
+  earlier report of it landing on the "You" row came from the test sending
+  R1 then Down.)
 
