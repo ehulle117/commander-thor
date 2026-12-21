@@ -4,7 +4,6 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import forge.gamemodes.match.HostedMatch
 import forge.util.FSerializableFunction
 import java.util.concurrent.CountDownLatch
 import forge.gui.GuiBase
@@ -129,13 +128,7 @@ object ForgeEngine {
                 }
                 "runBackgroundTask" -> { Thread(args[1] as Runnable, "forge-bg").start(); null }
                 "getNewGuiGame" -> ComposeGuiGame().also { g -> main.post { GameSession.attach(g) } } // network games (Net.kt) get their GUI here
-                "hostMatch" -> object : HostedMatch() { // the lobby's (network) games: no "AI can't play these cards" list, as in single-player
-                    override fun startMatch(rules: forge.game.GameRules, variants: Set<forge.game.GameType>?, players: List<forge.game.player.RegisteredPlayer>,
-                                            guis: Map<forge.game.player.RegisteredPlayer, forge.gui.interfaces.IGuiGame>, playlist: forge.sound.MusicPlaylist?) {
-                        rules.setWarnAboutAICards(false)
-                        super.startMatch(rules, variants, players, guis, playlist)
-                    }
-                }
+                "hostMatch" -> CtMatch()
                 "getChoices" -> {
                     @Suppress("UNCHECKED_CAST")
                     Prompts.choose(args[0] as String, args[1] as Int, args[2] as Int, (args[3] as Collection<Any?>).toList(),

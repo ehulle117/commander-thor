@@ -289,11 +289,7 @@ private fun PlayerRow(gui: ComposeGuiGame, p: PlayerUi) {
  * Runs combat picks, then has Forge refresh its combat view: during declaration it doesn't
  * (its desktop UI follows separate events instead), so arrows and rows would show the old state.
  */
-private fun combatAct(gui: ComposeGuiGame, picks: (forge.interfaces.IGameController) -> Unit) = act(gui) {
-    picks(it)
-    (it as? forge.player.PlayerControllerHuman)?.game?.updateCombatForView()
-    gui.showCombat()
-}
+private fun combatAct(gui: ComposeGuiGame, picks: (forge.interfaces.IGameController) -> Unit) = act(gui, picks) // the host refreshes the combat view (CtMatch)
 
 /**
  * Declare attackers: one row per creature that could attack. A toggles it; left/right picks whom it

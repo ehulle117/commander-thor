@@ -32,6 +32,8 @@ object TestHook : BroadcastReceiver() {
             // Phase 7 spike: host:<my deck>, netstart, join:<host:port>|<my deck> (off the main thread: they block on the network)
             "host" -> Decks.all().firstOrNull { it.name.contains(arg, ignoreCase = true) }?.let { d -> Thread { Net.host(d) }.start() }
             "netstart" -> Thread { Net.start() }.start()
+            // Forge's board-state format, lines separated by "~" (e.g. activeplayer=p1~activephase=MAIN1~p0life=3); cards within a line by ";"
+            "setboard" -> GameSession.game()?.let { g -> forge.game.GameState().apply { parse(arg.split("~")) }.applyToGame(g) }
             "netlog" -> forge.gamemodes.net.NetworkLogConfig.getLogDirectory().walk().filter { it.isFile }.maxByOrNull { it.lastModified() }
                 ?.readLines()?.takeLast(arg.toIntOrNull() ?: 40)?.forEach { Log.i(TAG, "NETLOG $it") }
             "threads" -> Thread.getAllStackTraces().filter { (t, st) -> st.any { it.className.startsWith("forge") } }.forEach { (t, st) ->

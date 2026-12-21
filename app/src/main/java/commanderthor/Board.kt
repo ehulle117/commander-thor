@@ -5,15 +5,8 @@ import forge.game.GameEntityView
 import forge.game.card.CardView
 import forge.game.phase.PhaseType
 import forge.game.player.PlayerView
-import forge.game.spellability.SpellAbility
 import forge.game.spellability.StackItemView
-import forge.gamemodes.match.input.InputAttack
-import forge.gamemodes.match.input.InputBlock
-import forge.gamemodes.match.input.InputPassPriority
-import forge.gamemodes.match.input.InputPayMana
-import forge.gamemodes.match.input.InputSelectTargets
 import forge.gui.card.CardDetailUtil
-import forge.player.PlayerControllerHuman
 import kotlinx.coroutines.delay
 
 /**
@@ -108,26 +101,15 @@ object Board {
                 mana = mana(p), selectable = gui.isSelectable(p), chosen = gui.isHighlighted(p),
             )
         }
-        val input = (gui.gameController as? PlayerControllerHuman)?.inputQueue?.input
-        val mode = when (input) {
-            null -> Mode.Waiting
-            is InputPassPriority -> Mode.Priority
-            is InputSelectTargets -> Mode.Targeting
-            is InputAttack -> Mode.Attack
-            is InputBlock -> Mode.Block
-            is InputPayMana -> Mode.Pay
-            else -> Mode.Other
-        }
-        // Forge doesn't refresh the combat view while blocks are being declared: read them from the engine then.
-        val declared = if (input !is InputBlock) emptyMap() else runCatching {
-            (gui.gameController as PlayerControllerHuman).game.combat?.let { c -> c.attackers.associate { it.id to c.getBlockers(it).map(CardView::get) } }
-        }.getOrNull().orEmpty()
         val combat = game.combat?.let { cv ->
-            cv.attackers.map { a -> AttackUi(a, cv.getDefender(a), declared[a.id] ?: cv.getBlockers(a)?.toList().orEmpty()) }
+            // Blocks still being declared are "planned" (our host refreshes the view on each change, see CtMatch)
+            cv.attackers.map { a -> AttackUi(a, cv.getDefender(a), (cv.getBlockers(a)?.takeIf { it.isNotEmpty() } ?: cv.getPlannedBlockers(a))?.toList().orEmpty()) }
         }.orEmpty()
+        val myHand = me?.hand?.toList().orEmpty()
+        val mode = mode(gui, game.phase, game.playerTurn == me)
         return BoardUi(
             players = players,
-            hand = me?.hand?.toList().orEmpty().map { card(gui, it) },
+            hand = myHand.map { card(gui, it) },
             stack = game.stack?.toList().orEmpty().map {
                 StackUi(it, it.text ?: it.toString(), gui.isSelectable(it), it.sourceCard,
                     it.targetCards?.toList().orEmpty(), it.targetPlayers?.toList().orEmpty())
@@ -138,15 +120,30 @@ object Board {
             gameOver = game.isGameOver,
             winner = if (game.isGameOver) game.winningPlayerName else null,
             mode = mode, combat = combat,
-            targetSource = (input as? InputSelectTargets)?.let(::targetSource),
+            targetSource = if (mode == Mode.Targeting) gui.shownCard else null, // Forge shows the source as targeting starts
         )
     }
 
-    /** The card a targeting spell/ability comes from (InputSelectTargets keeps it private). */
-    private fun targetSource(i: InputSelectTargets): CardView? = runCatching {
-        val f = InputSelectTargets::class.java.getDeclaredField("sa").apply { isAccessible = true }
-        (f.get(i) as SpellAbility).hostCard?.view
-    }.getOrNull()
+    /**
+     * What Forge is waiting for, from what reaches every device (a joined one has no engine to look into):
+     * the prompt, the buttons, the selection Forge offers, and the phase.
+     */
+    private fun mode(gui: ComposeGuiGame, phase: PhaseType?, myTurn: Boolean): Mode {
+        val prompt = gui.prompt.value
+        val b = gui.buttons.value
+        val sel = gui.selection
+        return when {
+            prompt.startsWith("Waiting for") || (!b.okEnabled && !b.cancelEnabled && sel.cards.isEmpty() && sel.targets.isEmpty()) -> Mode.Waiting
+            prompt.startsWith("Priority:") -> Mode.Priority
+            b.ok == "Auto" -> Mode.Pay
+            // Picking players or cards on the table (targets, sacrifices...); picking from your hand (discard) stays in the hand.
+            sel.targets.isNotEmpty() || sel.cards.any { it.zone != forge.game.zone.ZoneType.Hand } -> Mode.Targeting
+            phase == PhaseType.COMBAT_DECLARE_ATTACKERS && myTurn -> Mode.Attack
+            phase == PhaseType.COMBAT_DECLARE_BLOCKERS && !myTurn -> Mode.Block
+            else -> Mode.Other
+        }
+    }
+
 
     private fun card(gui: ComposeGuiGame, c: CardView): CardUi {
         val s = c.currentState

@@ -377,6 +377,29 @@ host on the `thor` AVD, a client on a phone AVD, connected through the host's
    `CombatView` planned blockers. Single-player must behave as in v0.2.0:
    re-run the Phase 6 checks (highlights, targeting arrows, attack rows, block
    rows) on the emulator.
+
+   **Done 2026-12-21.** The board reads only what a joined device also gets:
+   the mode from the prompt, buttons, `Selection` and phase (`Board.mode`);
+   the targeting source from Forge's `setCard`; declared blocks from the
+   view's planned blockers. Three host-side fixes made those reach the view:
+   - `CtMatch` (every game we host) refreshes the combat view on each
+     `GameEventCombatChanged`, so planned blocks show as they're declared.
+   - A joined device sends its settings and stops to the host at
+     `openView` (`seedYieldStateOnHost`, as Forge's own apps do). Without it
+     the host stopped the joined player at every step and showed no
+     playable marks. Settings changed mid-game reach the host next game.
+   - The prompt and buttons now trigger a board re-read.
+   Only save/resume still reads the engine (host only, single-player only).
+
+   Checked: single-player on the emulator (priority marks, Bolt targeting
+   with "Lightning Bolt:" headline, auto-pay, attack, a declared block drawn
+   with its arrow). Network with two emulators (the Thor was unplugged):
+   26 turns with both humans and 2 AI; the joined player played lands,
+   cast and paid, attacked, answered a trigger and a target prompt, and
+   blocked an AI attack, seen on both devices. Not checked on the Thor.
+   Seen: an animated land attacking gets no arrow (lands aren't tiles); the
+   test hook's `setboard:` (Forge's board-state format) didn't apply while a
+   joined player was mid-turn.
 3. **Host and Join in the lobby.**
    - *Host game:* the seat list gains a third kind of seat, *Open (a friend)*,
      next to You and AI. The host sees its addresses to read out: Wi-Fi IP,

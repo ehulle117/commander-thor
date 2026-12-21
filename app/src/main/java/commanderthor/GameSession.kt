@@ -40,6 +40,9 @@ object GameSession {
         launch(listOf(myDeck) + opponents.map { it ?: pool.next() }, null)
     }
 
+    /** The engine's game, single-player only (the test hook sets up boards with it). */
+    fun game() = match?.game
+
     /** The engine's turn number (an int read; the view lags behind after a resume). */
     fun turn(): Int? = match?.game?.phaseHandler?.turn
 
@@ -65,9 +68,8 @@ object GameSession {
             // Commander's rules follow the applied variant, not the game type.
             val rules = GameRules(if (saved != null) GameType.Puzzle else GameType.Commander).apply {
                 gamesPerMatch = 1 // Forge's default is best of 3
-                setWarnAboutAICards(false) // skip the "AI can't play these cards well" list at every start
             }
-            match = HostedMatch().apply {
+            match = CtMatch().apply {
                 if (saved != null) setStartGameHook { saved.apply(game) }
                 startMatch(rules, EnumSet.of(GameType.Commander), players, players[0], gui)
             }
@@ -99,5 +101,30 @@ object GameSession {
         _board.value = null
         detail.value = null
         _gui.value = null
+    }
+}
+
+/**
+ * Every game we host, single-player or network: no "AI can't play these cards" list, and the combat
+ * view refreshed whenever blocks or attacks change (Forge only refreshes it between steps, so declared
+ * blocks wouldn't reach the screen, least of all a joined device's).
+ */
+class CtMatch : forge.gamemodes.match.HostedMatch() {
+    private var extraHook: Runnable? = null
+    init {
+        super.setStartGameHook {
+            game.subscribeToEvents(object {
+                @com.google.common.eventbus.Subscribe
+                fun combatChanged(e: forge.game.event.GameEventCombatChanged) = game.updateCombatForView()
+            })
+            extraHook?.run()
+        }
+    }
+    override fun setStartGameHook(hook: Runnable?) { extraHook = hook }
+
+    override fun startMatch(rules: GameRules, variants: Set<GameType>?, players: List<RegisteredPlayer>,
+                            guis: Map<RegisteredPlayer, forge.gui.interfaces.IGuiGame>?, playlist: forge.sound.MusicPlaylist?) {
+        rules.setWarnAboutAICards(false)
+        super.startMatch(rules, variants, players, guis, playlist)
     }
 }

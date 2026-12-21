@@ -38,15 +38,23 @@ class ComposeGuiGame : NetworkGuiGame() { // NetworkGuiGame: the same class also
 
     // --- display updates ---
     override fun updateCurrentPlayer(player: PlayerView?) = bump()
-    override fun openView(myPlayers: TrackableCollection<PlayerView>?) = bump()
+    override fun openView(myPlayers: TrackableCollection<PlayerView>?) {
+        // A joined device: the host decides its stops and playable marks from these settings, sent once here
+        // as Forge's own apps do (a no-op in games we host). ponytail: changes mid-game reach the host next game.
+        Settings.toForge()
+        seedYieldStateOnHost()
+        bump()
+    }
     override fun showPromptMessage(playerView: PlayerView?, message: String?, card: CardView?) {
         cancelAwaitNextInput()
         prompt.value = message.orEmpty()
         android.util.Log.i(TestHook.TAG, "MSG ${message?.replace('\n', ' ')}")
+        bump() // the board's mode comes from the prompt and buttons
     }
     override fun updateButtons(owner: PlayerView?, label1: String, label2: String, enable1: Boolean, enable2: Boolean, focus1: Boolean) {
         buttons.value = Buttons(label1, label2, enable1, enable2)
         android.util.Log.i(TestHook.TAG, "BUTTONS ${buttons.value}")
+        bump()
     }
     override fun updatePhase(saveState: Boolean) = bump()
     override fun updateTurn(player: PlayerView?) = bump()
@@ -62,7 +70,9 @@ class ComposeGuiGame : NetworkGuiGame() { // NetworkGuiGame: the same class also
     override fun finishGame() { gameOver.value = true; bump() }
 
     // ponytail: no art, sounds or animations yet (Phase 4): these have nothing to show.
-    override fun setCard(card: CardView?) {}
+    /** The card Forge last pointed at; while targeting, the spell or ability's source. */
+    @Volatile var shownCard: CardView? = null
+    override fun setCard(card: CardView?) { shownCard = card }
     override fun setPanelSelection(hostCard: CardView?) {}
     override fun setPlayerAvatar(player: LobbyPlayer?, ihi: IHasIcon?) {}
     override fun alertUser() {}
