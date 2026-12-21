@@ -54,10 +54,13 @@ tasks.named("preBuild") { dependsOn(forgeResAsset) }
 
 dependencies {
     implementation("forge:forge-gui:$forgeVersion") {
-        // Networking and test libraries an offline AI game never loads. (org.jupnp stays: IGuiBase's signatures use it.)
+        // Test libraries, Jetty (only UPnP port mapping uses it; we never open ports to the internet) and
+        // netty-all (added back below as just the modules Forge's net code uses). org.jupnp stays: IGuiBase's signatures use it.
         exclude(group = "io.netty"); exclude(group = "org.eclipse.jetty")
         exclude(group = "org.testng"); exclude(group = "org.mockito"); exclude(group = "org.assertj")
     }
+    // Phase 7: Forge's host/join (FServerManager, FGameClient) on the version forge-gui pins.
+    listOf("buffer", "codec", "common", "handler", "resolver", "transport").forEach { implementation("io.netty:netty-$it:4.1.115.Final") }
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.13.1")

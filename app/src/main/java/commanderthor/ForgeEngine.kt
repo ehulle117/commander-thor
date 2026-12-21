@@ -128,8 +128,14 @@ object ForgeEngine {
                     null
                 }
                 "runBackgroundTask" -> { Thread(args[1] as Runnable, "forge-bg").start(); null }
-                "getNewGuiGame" -> ComposeGuiGame()
-                "hostMatch" -> HostedMatch()
+                "getNewGuiGame" -> ComposeGuiGame().also { g -> main.post { GameSession.attach(g) } } // network games (Net.kt) get their GUI here
+                "hostMatch" -> object : HostedMatch() { // the lobby's (network) games: no "AI can't play these cards" list, as in single-player
+                    override fun startMatch(rules: forge.game.GameRules, variants: Set<forge.game.GameType>?, players: List<forge.game.player.RegisteredPlayer>,
+                                            guis: Map<forge.game.player.RegisteredPlayer, forge.gui.interfaces.IGuiGame>, playlist: forge.sound.MusicPlaylist?) {
+                        rules.setWarnAboutAICards(false)
+                        super.startMatch(rules, variants, players, guis, playlist)
+                    }
+                }
                 "getChoices" -> {
                     @Suppress("UNCHECKED_CAST")
                     Prompts.choose(args[0] as String, args[1] as Int, args[2] as Int, (args[3] as Collection<Any?>).toList(),

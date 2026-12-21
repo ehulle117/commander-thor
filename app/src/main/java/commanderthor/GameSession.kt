@@ -53,15 +53,7 @@ object GameSession {
         Lobby.go(LobbyScreen.Setup) // where you land after the game
         Settings.toForge()
         val gui = ComposeGuiGame()
-        _gui.value = gui
-        _board.value = null
-        @OptIn(FlowPreview::class)
-        boardJob = scope.launch {
-            gui.version.sample(60).onStart { emit(0) }.collect {
-                Board.read(gui)?.let { _board.value = it }
-                match?.game?.let { g -> if (g.isGameOver) SaveGame.delete() else SaveGame.maybeSave(g, gui, decks) }
-            }
-        }
+        attach(gui) { match?.game?.let { g -> if (g.isGameOver) SaveGame.delete() else SaveGame.maybeSave(g, gui, decks) } }
         // Off the main thread: loading 4 decks and setting up the game takes a moment.
         Thread {
             val players = decks.mapIndexed { i, ref ->
@@ -80,6 +72,20 @@ object GameSession {
                 startMatch(rules, EnumSet.of(GameType.Commander), players, players[0], gui)
             }
         }.start()
+    }
+
+    /** Shows [gui]'s game on both screens; [after] runs after each board refresh (single-player saves there). */
+    fun attach(gui: ComposeGuiGame, after: () -> Unit = {}) {
+        boardJob?.cancel()
+        _gui.value = gui
+        _board.value = null
+        @OptIn(FlowPreview::class)
+        boardJob = scope.launch {
+            gui.version.sample(60).onStart { emit(0) }.collect {
+                Board.read(gui)?.let { _board.value = it }
+                after()
+            }
+        }
     }
 
     /** Leaves the game. An unfinished game is stopped so the AI stops using the CPU. */

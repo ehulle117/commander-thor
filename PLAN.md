@@ -342,6 +342,34 @@ host on the `thor` AVD, a client on a phone AVD, connected through the host's
    Record the APK size, the host's heap with one remote player, and the time
    from an answer on the client to the engine acting on it. Stop and rethink if
    Netty or Java serialization fails on Android 13.
+
+   **Done 2026-12-21: it works.** The Thor hosted; the `thor` emulator joined
+   over Wi-Fi (192.168.8.x), sent its deck and readied; the game started with
+   2 AI, both sides reached the mulligan seeing only their own hand, and the
+   joined player kept and played a land the host saw. Spike code: `Net.kt`,
+   driven by the test hook (`host:`, `join:`, `netstart`, plus `netlog` and
+   `threads` for debugging). Numbers:
+   - APK 60.8 → 62.7 MB with Netty's buffer, codec, common, handler,
+     resolver and transport modules (4.1.115, as forge-gui pins); Jetty stays
+     out (UPnP set to never).
+   - Host heap at the mulligan with one remote player: 155 MB Java heap.
+   - Client answer to engine acting: about 0.1 s on Wi-Fi (send and receive
+     log times, corrected for the two clocks' 1.5 s offset).
+   - The Thor reports its Tailscale address (100.x) beside Wi-Fi; joining over
+     Tailscale is not tried yet.
+
+   Found and fixed:
+   - Forge's wire filter refuses Kotlin's own collections (`EmptyList`), so a
+     joined device's answer was dropped and the host waited forever. Every
+     answer `ComposeGuiGame` returns is now a `java.util` list or map.
+   - The lobby's games asked for the "AI can't play these cards" list (on the
+     joined device too); our `HostedMatch` now turns it off, as single-player does.
+   - `ComposeGuiGame` now extends `NetworkGuiGame` (single-player re-checked).
+
+   Seen, for later steps: the joined device's mode is always "Waiting", so it
+   shows Forge's raw "Priority: …" text and no highlights (step 2); it stops at
+   upkeep and draw, so our skip-phase setting doesn't reach it (cause not
+   checked yet); both players are called "You" (step 3's name setting).
 2. **UI without engine internals.** Replace the 13 reads above with view data,
    in single-player too, so there is one code path. The mode comes from the
    `Selection` and buttons Forge sends (targets present = targeting; Forge's

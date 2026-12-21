@@ -29,6 +29,14 @@ object TestHook : BroadcastReceiver() {
         val board = GameSession.board.value
         Log.i(TAG, "> $cmd")
         when (cmd.substringBefore(':')) {
+            // Phase 7 spike: host:<my deck>, netstart, join:<host:port>|<my deck> (off the main thread: they block on the network)
+            "host" -> Decks.all().firstOrNull { it.name.contains(arg, ignoreCase = true) }?.let { d -> Thread { Net.host(d) }.start() }
+            "netstart" -> Thread { Net.start() }.start()
+            "netlog" -> forge.gamemodes.net.NetworkLogConfig.getLogDirectory().walk().filter { it.isFile }.maxByOrNull { it.lastModified() }
+                ?.readLines()?.takeLast(arg.toIntOrNull() ?: 40)?.forEach { Log.i(TAG, "NETLOG $it") }
+            "threads" -> Thread.getAllStackTraces().filter { (t, st) -> st.any { it.className.startsWith("forge") } }.forEach { (t, st) ->
+                Log.i(TAG, "THREAD ${t.name} ${t.state}\n" + st.take(25).joinToString("\n") { "    at $it" }) }
+            "join" -> Decks.all().firstOrNull { it.name.contains(arg.substringAfter('|'), ignoreCase = true) }?.let { d -> Thread { Net.join(arg.substringBefore('|'), d) }.start() }
             "start" -> Decks.all().firstOrNull { it.name.contains(arg, ignoreCase = true) }?.let { GameSession.start(it) }
             "import" -> { // lines separated by "\\n"; logs the report and saves the deck as "Test import"
                 val r = Decks.import(arg.replace("\\n", "\n"), "Test import")

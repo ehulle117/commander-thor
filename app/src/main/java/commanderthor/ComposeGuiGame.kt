@@ -9,7 +9,7 @@ import forge.game.player.DelayedReveal
 import forge.game.player.IHasIcon
 import forge.game.player.PlayerView
 import forge.game.spellability.SpellAbilityView
-import forge.gamemodes.match.AbstractGuiGame
+import forge.gamemodes.net.NetworkGuiGame
 import forge.gui.interfaces.IGuiGame
 import forge.item.PaperCard
 import forge.localinstance.skin.FSkinProp
@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
  * The human player's view of one game: Forge calls these methods on its game thread.
  * Display updates only bump [version] (the UI re-reads Forge's views); questions go to [Prompts].
  */
-class ComposeGuiGame : AbstractGuiGame() {
+class ComposeGuiGame : NetworkGuiGame() { // NetworkGuiGame: the same class also draws a joined (network) game
     data class Buttons(val ok: String, val cancel: String, val okEnabled: Boolean, val cancelEnabled: Boolean)
 
     private val _version = MutableStateFlow(0L)
@@ -69,6 +69,8 @@ class ComposeGuiGame : AbstractGuiGame() {
     override fun flashIncorrectAction() {}
 
     // --- questions ---
+    // Answers are plain java.util collections: in a network game they go back to the host, whose class
+    // filter refuses Kotlin's own (EmptyList, SingletonList, ...).
     override fun message(message: String, title: String?) {
         Prompts.options(title ?: "Forge", message, listOf("OK"))
     }
@@ -87,12 +89,12 @@ class ComposeGuiGame : AbstractGuiGame() {
 
     override fun <T> getChoices(message: String, min: Int, max: Int, choices: List<T>, selected: List<T>?,
                                 display: FSerializableFunction<T, String>?): List<T> =
-        Prompts.choose(message, min, max, choices, display)
+        ArrayList(Prompts.choose(message, min, max, choices, display))
 
     override fun <T> order(title: String, top: String, remainingObjectsMin: Int, remainingObjectsMax: Int,
                            sourceChoices: List<T>, destChoices: List<T>?, referenceCard: CardView?,
                            sideboardingMode: Boolean, showRememberCheckbox: Boolean): IGuiGame.OrderResult<T> =
-        IGuiGame.OrderResult(Prompts.order(title, top, sourceChoices, destChoices, remainingObjectsMin, remainingObjectsMax), false)
+        IGuiGame.OrderResult(ArrayList(Prompts.order(title, top, sourceChoices, destChoices, remainingObjectsMin, remainingObjectsMax)), false)
 
     override fun chooseSingleEntityForEffect(title: String, optionList: List<GameEntityView>, delayedReveal: DelayedReveal?,
                                              isOptional: Boolean): GameEntityView? {
@@ -106,7 +108,7 @@ class ComposeGuiGame : AbstractGuiGame() {
         // Same mapping as Forge's mobile UI: limits on what's picked become limits on what's left.
         val remainingMin = if (max >= 0) optionList.size - max else -1
         val remainingMax = if (min >= 0) optionList.size - min else -1
-        return Prompts.order(title, "Selected", optionList, null, remainingMin, remainingMax)
+        return ArrayList(Prompts.order(title, "Selected", optionList, null, remainingMin, remainingMax))
     }
 
     override fun getAbilityToPlay(hostCard: CardView?, abilities: List<SpellAbilityView>, triggerEvent: ITriggerEvent?): SpellAbilityView? =
@@ -125,7 +127,7 @@ class ComposeGuiGame : AbstractGuiGame() {
         @Suppress("UNCHECKED_CAST")
         val amounts = Prompts.ask(Prompt.Distribute("${attacker.name}: assign $damage combat damage", attacker,
             items, targets.map { damage }, damage, atLeastOne = false, skippable = maySkip)) as List<Int>? ?: return null
-        return targets.zip(amounts).filter { it.second > 0 }.toMap()
+        return HashMap(targets.zip(amounts).filter { it.second > 0 }.toMap())
     }
 
     override fun assignGenericAmount(effectSource: CardView?, target: Map<Any, Int>, amount: Int, atLeastOne: Boolean,
@@ -135,7 +137,7 @@ class ComposeGuiGame : AbstractGuiGame() {
         val amounts = Prompts.ask(Prompt.Distribute("Divide $amount $amountLabel", effectSource,
             keys.map { Prompts.label(it, null) }, keys.map { target[it] ?: amount }, amount, atLeastOne, skippable = false)) as List<Int>?
             ?: return null
-        return keys.zip(amounts).toMap()
+        return HashMap(keys.zip(amounts).toMap())
     }
 
     /**
@@ -148,7 +150,7 @@ class ComposeGuiGame : AbstractGuiGame() {
         else !(phase == PhaseType.END_OF_TURN && Settings.stopOpponentEnd.on.value)
 
     // Commander has no sideboarding, and Forge's mobile UI never implements this one either.
-    override fun sideboard(sideboard: CardPool?, main: CardPool?, message: String?): List<PaperCard> = emptyList()
+    override fun sideboard(sideboard: CardPool?, main: CardPool?, message: String?): List<PaperCard> = ArrayList()
     override fun manipulateCardList(title: String?, cards: Iterable<CardView>, manipulable: Iterable<CardView>?,
-                                    toTop: Boolean, toBottom: Boolean, toAnywhere: Boolean): List<CardView> = cards.toList()
+                                    toTop: Boolean, toBottom: Boolean, toAnywhere: Boolean): List<CardView> = ArrayList(cards.toList())
 }
