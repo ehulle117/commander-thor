@@ -33,6 +33,22 @@ class ComposeGuiGame : NetworkGuiGame() { // NetworkGuiGame: the same class also
     val prompt = MutableStateFlow("")
     val buttons = MutableStateFlow(Buttons("OK", "Cancel", false, false))
     val gameOver = MutableStateFlow(false)
+    /** Network news shown above the headline: a dropped connection, a friend reconnecting, an AI taking a seat. */
+    val notice = MutableStateFlow<String?>(null)
+    /** A joined device that lost the host: Forge drops what's pressed meanwhile, so the buttons are off. */
+    val offline = MutableStateFlow(false)
+
+    /** A joined device's own connection to the host (Forge retries 5 times over about 2 minutes). */
+    override fun onReconnectStateChanged(state: forge.gamemodes.net.client.FGameClient.ReconnectState, attemptIndex: Int, nextDelaySeconds: Int) {
+        offline.value = state != forge.gamemodes.net.client.FGameClient.ReconnectState.CONNECTED
+        notice.value = when (state) {
+            forge.gamemodes.net.client.FGameClient.ReconnectState.CONNECTED -> null
+            forge.gamemodes.net.client.FGameClient.ReconnectState.RECONNECTING -> "Connection to the host lost. Reconnecting (try ${attemptIndex + 1} of 5)…"
+            forge.gamemodes.net.client.FGameClient.ReconnectState.FAILED -> "Couldn't reach the host. If their game is still on, Quit and join again to retake your seat."
+            forge.gamemodes.net.client.FGameClient.ReconnectState.SEAT_LOST -> "The host gave your seat to the AI."
+        }
+        bump()
+    }
 
     private fun bump() { _version.value++ }
 

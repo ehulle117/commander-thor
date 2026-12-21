@@ -66,8 +66,10 @@ val Selectable = Ink.Accent
 val Chosen = Ink.Picked
 
 /** Runs a player action on Forge's game thread, as Forge's own UIs do (it may block for prompts). */
-fun act(gui: ComposeGuiGame, action: (IGameController) -> Unit) =
+fun act(gui: ComposeGuiGame, action: (IGameController) -> Unit) {
+    if (gui.offline.value) return // a joined device reconnecting: Forge would drop it
     ThreadUtil.invokeInGameThread { gui.gameController?.let(action) }
+}
 
 /** Shows [c] full screen on the bottom screen, or closes it if it's already shown (Y / long-press). */
 fun zoom(c: CardView) { GameSession.detail.value = if (GameSession.detail.value?.id == c.id) null else c }

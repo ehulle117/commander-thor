@@ -439,6 +439,26 @@ host on the `thor` AVD, a client on a phone AVD, connected through the host's
    everyone with a message. A friend drops: their seat waits up to Forge's 300 s
    to reconnect; after that, Forge's own handling (an AI takes over or they
    lose, whichever 2.0.16 does — check it in this step and write it down).
+
+   **Done 2026-12-21.** The joined device already had the same table and
+   cockpit (step 2). New: a notice line above the headline for network
+   news; the headline says what another human is deciding ("Waiting for
+   Guest: blockers", or the spell on the stack). The screen already stays
+   on (Phase 0). What each case looks like, all checked on two emulators:
+   - *Your connection drops* (Wi-Fi off): Forge's client retries 5 times
+     over about 2 minutes, shown as "Connection to the host lost.
+     Reconnecting (try n of 5)…", with the buttons off (Forge drops input
+     meanwhile). Back online, Forge resends the whole game and play goes on.
+   - *A friend's app dies*: every device shows Forge's "Guest disconnected.
+     Waiting 5:00 for reconnect…". The friend reopens the app and joins
+     with the same name: Forge gives the seat back with the game intact.
+   - *Nobody comes back in 5 minutes*: Forge 2.0.16 hands the seat to the
+     AI ("Converted slot 1 (Guest) to AI controller") and the game goes on.
+   - *The host quits*: joined devices show "The host ended the game."
+     (step 3). *The host's app dies*: after the retries, "Couldn't reach the
+     host…"; Quit leaves.
+   Forge's news notices clear after 20 s. Not done: a host button for
+   Forge's `/skipreconnect` (give the seat to the AI now).
 5. **Save and resume:** none for network games in this phase (the save is a
    board dump on one device; reconnecting is the recovery). Single-player
    save/resume stays as is.

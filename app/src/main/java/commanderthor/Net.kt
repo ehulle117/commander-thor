@@ -62,6 +62,12 @@ object Net {
                 if (theirs != BuildConfig.VERSION_NAME)
                     FServerManager.getInstance().broadcast(MessageEvent("$REFUSED$name|$theirs|${BuildConfig.VERSION_NAME}"))
                 refresh()
+            } else if (message.source == null && !text.startsWith("(") && !text.startsWith("ct-")) {
+                // Forge's own news (a friend disconnected, time left to reconnect, AI took over): show it in the game
+                GameSession.gui.value?.notice?.let { n ->
+                    n.value = text
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ n.compareAndSet(text, null) }, 20_000)
+                }
             } else if (text == ENDED && client != null) {
                 close()
                 stopped("The host ended the game.")

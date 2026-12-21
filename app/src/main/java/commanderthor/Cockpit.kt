@@ -60,6 +60,15 @@ private val Round = RoundedCornerShape(6.dp)
 private fun headline(b: BoardUi, message: String) = when {
     // Forge puts the spell's whole text first and the question last: keep "Card: Select target …" so it fits.
     b.mode == Mode.Targeting && message.trim().contains('\n') -> listOfNotNull(b.targetSource?.currentState?.name, message.lines().last { it.isNotBlank() }.trim()).joinToString(": ")
+    // Another human is deciding (network games): say about what.
+    message.startsWith("Waiting for ") -> message.removePrefix("Waiting for ").trimEnd('.', '…').let { who ->
+        "Waiting for $who" + when {
+            b.phase == PhaseType.COMBAT_DECLARE_ATTACKERS && b.activeName == who -> ": attackers"
+            b.phase == PhaseType.COMBAT_DECLARE_BLOCKERS && b.activeName != who -> ": blockers"
+            b.stack.isNotEmpty() -> ": ${b.stack.first().source?.currentState?.name ?: "the stack"}"
+            else -> ""
+        } + "…"
+    }
     b.mode != Mode.Priority || !message.startsWith("Priority:") -> message
     b.stack.isNotEmpty() -> "Respond, or let ${b.stack.first().source?.currentState?.name ?: "the top of the stack"} resolve"
     b.myTurn && (b.phase == PhaseType.MAIN1 || b.phase == PhaseType.MAIN2) -> "Play a land or cast a spell"
@@ -101,11 +110,14 @@ fun CockpitView(gui: ComposeGuiGame) {
                 }
                 Text((if (b.myTurn) "Your " else "${b.activeName}'s ") + phaseName(b.phase) + " · turn ${b.turn}",
                     fontSize = 11.sp, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val notice by gui.notice.collectAsStateWithLifecycle()
+                notice?.let { Text(it, color = Ink.Warn, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                 Text(headline(b, message), fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 19.sp,
                     modifier = Modifier.heightIn(max = 78.dp).verticalScroll(rememberScrollState()))
                 if (!b.gameOver) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    NavButton("X  ${buttons.ok}", key = "ok", enabled = buttons.okEnabled, onClick = ok)
-                    NavButton("B  ${buttons.cancel}", key = "cancel", enabled = buttons.cancelEnabled, outlined = true, onClick = cancel)
+                    val offline by gui.offline.collectAsStateWithLifecycle()
+                    NavButton("X  ${buttons.ok}", key = "ok", enabled = buttons.okEnabled && !offline, onClick = ok)
+                    NavButton("B  ${buttons.cancel}", key = "cancel", enabled = buttons.cancelEnabled && !offline, outlined = true, onClick = cancel)
                     ConfirmButton("Quit", "Tap again to quit", navKey = "quit") { GameSession.quit() }
                 }
                 b.me?.mana?.takeIf { it.isNotEmpty() }?.let { Text("Mana pool $it", fontSize = 12.sp, color = Chosen) }
