@@ -4,7 +4,7 @@
     <!-- Only for card images from Scryfall; the game itself is offline. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <application android:label="Commander Thor" android:largeHeap="true"
+    <application android:label="Commander Thor" android:icon="@mipmap/ic_launcher" android:largeHeap="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".MainActivity" android:exported="true"
             android:screenOrientation="landscape"
