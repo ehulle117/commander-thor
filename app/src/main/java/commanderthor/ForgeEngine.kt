@@ -75,11 +75,12 @@ object ForgeEngine {
             it.setPref(ForgePreferences.FPref.UI_SELECT_FROM_CARD_DISPLAYS, false)
             null
         })
+        Decks.init(dir)
         val initMs = (System.nanoTime() - t0) / 1_000_000
 
         _state.value = State.Ready(
             cards = FModel.getMagicDb().commonCards.uniqueCards.size,
-            precons = File(dir, "res/quest/commanderprecons").list()?.size ?: 0,
+            precons = Decks.precons.size,
             unpackMs = unpackMs,
             initMs = initMs,
         )

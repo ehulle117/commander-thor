@@ -61,7 +61,7 @@ fun TopScreen() {
     val board by GameSession.board.collectAsStateWithLifecycle()
     val g = gui
     val b = board
-    if (g == null) StartInfo()
+    if (g == null) LobbyTop { StartInfo() }
     else if (b == null) Box(Modifier.fillMaxSize().padding(24.dp)) { Text("Setting up the game…") }
     else BoardView(g, b)
 }
@@ -76,7 +76,7 @@ private fun StartInfo() {
                 is ForgeEngine.State.Loading -> "${s.step}…"
                 is ForgeEngine.State.Ready ->
                     "Engine ready: ${"%,d".format(s.cards)} cards, ${s.precons} Commander precons. " +
-                        "Pick your deck on the bottom screen; 3 AI opponents get random precons."
+                        "Choose your deck and opponents on the bottom screen, or import your own deck."
                 is ForgeEngine.State.Failed -> "Engine failed:\n${s.error}"
             },
             style = MaterialTheme.typography.bodyLarge,
@@ -212,27 +212,9 @@ fun BottomScreen() {
     val g = gui
     val p = prompt
     when {
-        g == null -> DeckPicker()
+        g == null -> LobbyBottom()
         p != null -> PromptView(g, p)
         else -> Controls(g)
-    }
-}
-
-@Composable
-private fun DeckPicker() {
-    val state by ForgeEngine.state.collectAsStateWithLifecycle()
-    if (state !is ForgeEngine.State.Ready) {
-        Box(Modifier.fillMaxSize().padding(24.dp)) { Text("Loading…") }
-        return
-    }
-    Column(Modifier.fillMaxSize().padding(12.dp)) {
-        Text("Choose your deck", style = MaterialTheme.typography.titleLarge)
-        LazyColumn(Modifier.weight(1f)) {
-            items(GameSession.precons) { file ->
-                Text(GameSession.displayName(file), Modifier.fillMaxWidth()
-                    .combinedClickable { GameSession.start(file) }.padding(vertical = 10.dp, horizontal = 4.dp))
-            }
-        }
     }
 }
 
@@ -242,7 +224,6 @@ private fun Controls(gui: ComposeGuiGame) {
     val message by gui.prompt.collectAsStateWithLifecycle()
     val buttons by gui.buttons.collectAsStateWithLifecycle()
     val detail by GameSession.detail.collectAsStateWithLifecycle()
-    var confirmQuit by remember { mutableStateOf(false) }
     val b = board
 
     Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -254,7 +235,7 @@ private fun Controls(gui: ComposeGuiGame) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button({ act(gui) { it.selectButtonOk() } }, enabled = buttons.okEnabled) { Text(buttons.ok + " (A)") }
             OutlinedButton({ act(gui) { it.selectButtonCancel() } }, enabled = buttons.cancelEnabled) { Text(buttons.cancel + " (B)") }
-            TextButton({ confirmQuit = true }) { Text("Quit") }
+            ConfirmButton("Quit", "Tap again to quit") { GameSession.quit() }
         }
         b?.players?.firstOrNull()?.takeIf { it.mana.isNotEmpty() }?.let { Text("Mana pool: ${it.mana}", color = Chosen) }
         Text("Your hand", fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -270,10 +251,4 @@ private fun Controls(gui: ComposeGuiGame) {
                     .combinedClickable { GameSession.detail.value = null })
         }
     }
-    if (confirmQuit) AlertDialog(
-        onDismissRequest = { confirmQuit = false },
-        title = { Text("Quit this game?") },
-        confirmButton = { TextButton({ confirmQuit = false; GameSession.quit() }) { Text("Quit") } },
-        dismissButton = { TextButton({ confirmQuit = false }) { Text("Keep playing") } },
-    )
 }

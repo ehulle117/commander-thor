@@ -3,6 +3,8 @@ package commanderthor
 import android.app.Presentation
 import android.hardware.display.DisplayManager
 import android.os.Bundle
+import android.provider.OpenableColumns
+import androidx.activity.result.contract.ActivityResultContracts
 import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -37,11 +39,21 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 class MainActivity : ComponentActivity() {
     private var bottom: Presentation? = null
 
+    // Deck import from a file (.txt, .dck, .dek...): the system picker has no reliable MIME types for these, so allow any.
+    private val openFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+        val bytes = contentResolver.openInputStream(uri)?.use { it.readNBytes(1 shl 20) } ?: return@registerForActivityResult // decklists are tiny
+        Lobby.fileOpened(name, bytes.decodeToString())
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) // AI turns can run longer than the screen timeout
         ForgeEngine.start(this)
         TestHook.register(this)
+        Lobby.openFile = { openFile.launch(arrayOf("*/*")) }
         bottom = showBottomScreen()
         val dualScreen = bottom != null
         setContent {
@@ -55,6 +67,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        Lobby.openFile = null
         bottom?.dismiss()
         super.onDestroy()
     }

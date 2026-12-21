@@ -1,6 +1,5 @@
 package commanderthor
 
-import forge.deck.io.DeckSerializer
 import forge.game.card.CardView
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -16,7 +15,6 @@ import forge.gamemodes.match.HostedMatch
 import forge.player.GamePlayerUtil
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import java.io.File
 import java.util.EnumSet
 
 /** Starts and ends the one game in progress: you against 3 AI precons. */
@@ -35,19 +33,11 @@ object GameSession {
     /** The card whose details are shown on the bottom screen (long-press a card). */
     val detail = MutableStateFlow<CardView?>(null)
 
-    private val preconDir get() = File(ForgeEngine.dataDir, "res/quest/commanderprecons")
-
-    /** Precon file names, sorted for display. */
-    val precons: List<String> by lazy { preconDir.list()?.filter { it.endsWith(".dck") }?.sorted().orEmpty() }
-
-    /** "Ahoy Mateys [LCC] [2023].dck" -> "Ahoy Mateys (LCC 2023)" */
-    fun displayName(file: String): String {
-        val m = Regex("""^(.*?) \[(\w+)] \[(\d{4})]\.dck$""").find(file) ?: return file.removeSuffix(".dck")
-        val (name, set, year) = m.destructured
-        return "$name ($set $year)"
-    }
-
-    fun start(myDeck: String, opponentDecks: List<String> = (precons - myDeck).shuffled().take(3)) {
+    /** You play [myDeck]; each null opponent seat gets a random precon not already at the table. */
+    fun start(myDeck: DeckRef, opponents: List<DeckRef?> = listOf(null, null, null)) {
+        val pool = (Decks.precons - opponents.filterNotNull().toSet() - myDeck).shuffled().iterator()
+        val opponentDecks = opponents.map { it ?: pool.next() }
+        Lobby.go(LobbyScreen.Setup) // where you land after the game
         val gui = ComposeGuiGame()
         _gui.value = gui
         _board.value = null
@@ -57,11 +47,9 @@ object GameSession {
         }
         // Off the main thread: loading 4 decks and setting up the game takes a moment.
         Thread {
-            val players = (listOf(myDeck) + opponentDecks).mapIndexed { i, file ->
-                val deck = DeckSerializer.fromFile(File(preconDir, file)) ?: error("Can't read deck $file")
-                RegisteredPlayer.forCommander(deck).apply {
-                    setPlayer(if (i == 0) GamePlayerUtil.getGuiPlayer()
-                              else GamePlayerUtil.createAiPlayer(displayName(file).substringBefore(" ("), i))
+            val players = (listOf(myDeck) + opponentDecks).mapIndexed { i, ref ->
+                RegisteredPlayer.forCommander(Decks.load(ref)).apply {
+                    setPlayer(if (i == 0) GamePlayerUtil.getGuiPlayer() else GamePlayerUtil.createAiPlayer(ref.shortName, i))
                 }
             }
             val rules = GameRules(GameType.Commander).apply {

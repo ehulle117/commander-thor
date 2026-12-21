@@ -2,7 +2,7 @@
 
 4-player Magic: The Gathering Commander (you vs. 3 AI) for the AYN Thor and other dual-screen Android handhelds. It runs fully offline on [Forge](https://github.com/Card-Forge/forge)'s rules engine and AI. GPL-3.0.
 
-Status: Phase 2 (playable with a plain UI). See [PLAN.md](PLAN.md).
+Status: Phase 3 (deck import and choosing decks for every seat). See [PLAN.md](PLAN.md).
 
 ## Build
 
@@ -28,4 +28,4 @@ adb shell am broadcast -a commanderthor.TEST --es c state                    # d
 adb logcat -s CT:I
 ```
 
-Other commands: `ok`, `cancel`, `card:<name>`, `player:<name>`, `answer:<n,n…>` (indexes into the open dialog; empty = none), `text:<s>`.
+Other commands: `ok`, `cancel`, `card:<name>`, `player:<name>`, `answer:<n,n…>` (indexes into the open dialog; empty = none), `text:<s>`, `import:<decklist>` (lines joined with a literal `\n`; saved as "Test import"), `check` (Commander legality of every deck).

@@ -9,7 +9,8 @@ import android.util.Log
 /**
  * Lets a developer drive a game from a computer, for testing without touching the device:
  *   adb shell am broadcast -a commanderthor.TEST --es c "card:Island"
- * Commands: start:<deck>, ok, cancel, card:<name>, player:<name>, answer:<n,n,...|null>, text:<s>, state.
+ * Commands: start:<deck>, ok, cancel, card:<name>, player:<name>, answer:<n,n,...|null>, text:<s>, state,
+ * import:<decklist with \\n between lines> (saves it as "Test import"), check (legality of every deck).
  * Prompts and board state are written to logcat under the tag "CT".
  * Only the adb shell (and the system) can send it: the receiver requires android.permission.DUMP.
  */
@@ -28,7 +29,13 @@ object TestHook : BroadcastReceiver() {
         val board = GameSession.board.value
         Log.i(TAG, "> $cmd")
         when (cmd.substringBefore(':')) {
-            "start" -> GameSession.precons.firstOrNull { it.contains(arg, ignoreCase = true) }?.let { GameSession.start(it) }
+            "start" -> Decks.all().firstOrNull { it.name.contains(arg, ignoreCase = true) }?.let { GameSession.start(it) }
+            "import" -> { // lines separated by "\\n"; logs the report and saves the deck as "Test import"
+                val r = Decks.import(arg.replace("\\n", "\n"), "Test import")
+                Log.i(TAG, "IMPORT cards=${r.cards} commanders=${r.deck.commanders.map { it.name }} notFound=${r.notFound} " +
+                    "notes=${r.notes} choices=${r.commanderChoices.map { it.name }} problem=${r.problem}")
+                Decks.save(r.deck, "Test import")
+            }
             "ok" -> gui?.let { g -> act(g) { it.selectButtonOk() } }
             "cancel" -> gui?.let { g -> act(g) { it.selectButtonCancel() } }
             "card" -> {
@@ -50,6 +57,11 @@ object TestHook : BroadcastReceiver() {
                 })
             "text" -> Prompts.answer(arg)
             "state" -> logState()
+            "check" -> Thread { // legality of every deck, off the main thread
+                val bad = Decks.all().mapNotNull { ref -> Decks.problem(Decks.load(ref))?.let { "${ref.name}: $it" } }
+                Log.i(TAG, "CHECK ${Decks.all().size} decks, ${bad.size} with problems")
+                bad.forEach { Log.i(TAG, "CHECK $it") }
+            }.start()
         }
     }
 
