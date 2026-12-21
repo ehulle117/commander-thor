@@ -5,7 +5,7 @@ opponents), designed for the AYN Thor's two screens and usable on other
 dual-screen Android handhelds. Users can import their own decklists and pick
 from a built-in library of Commander precons.
 
-Status: **Phase 5 done** (2026-12-20). v0.1.1 is [released](https://github.com/ehulle117/commander-thor/releases/tag/v0.1.1), signed with the release key; tested on the Thor by injected controller input (2026-12-20). v1 is feature-complete. Phase 0 results are in [spikes/phase0/README.md](spikes/phase0/README.md).
+Status: **Phase 5 done** (2026-12-20); Phase 6 (visual redesign) planned. v0.1.1 is [released](https://github.com/ehulle117/commander-thor/releases/tag/v0.1.1), signed with the release key; tested on the Thor by injected controller input (2026-12-20). v1 is feature-complete. Phase 0 results are in [spikes/phase0/README.md](spikes/phase0/README.md).
 
 ---
 
@@ -112,6 +112,9 @@ zoomed card.
 X passes priority, Y zooms. L1/R1 switch zones. Start opens the menu. Touch
 works everywhere.
 
+Phase 6 ([§10](#10-phase-6-visual-redesign)) redesigns both screens; the
+mockups supersede the layout described here where they differ.
+
 **Pace:** AI turns in 4-player games are slow to watch. Add an "auto-yield"
 setting (Forge supports it) and a log you can read on the top screen.
 
@@ -163,7 +166,8 @@ Each phase ends with something runnable on the Thor.
 | 3 | **Decks** | Precon browser, text/file import with a report, legality check, choosing opponents' decks. **Done 2026-12-20:** a deck list with search and color filters (bottom screen) and the full decklist with its legality (top screen). Import by paste or file: plain text, Arena (`Commander`/`Deck` headers), MTGO text (commander last) and `.dek`, Moxfield (`(SET) 123 *F*`), Archidekt (`1x … [Commander{top}]`) and Forge `.dck`. The report lists cards Forge doesn't have and lets you pick a commander when none was marked. Every seat takes a precon or an imported deck; AI seats default to random precons. All 184 precons pass Forge's Commander check. MTGJSON lists 206 Commander decks; besides Collector's Edition duplicates and naming differences, Forge lacks only two Secret Lair decks (*20 Ways to Win*, *Everyone's Invited!*), so no gap-filling script was needed. Tested on the emulator; the on-screen keyboard and file picker are not yet tested on the Thor. Compose dialogs don't show on the bottom screen (a Presentation), so confirmations there are two-tap buttons. |
 | 4 | **Dual-screen UX** | The board and hand layouts from §4, focus navigation with the controller, card zoom, Scryfall images with a cache. **Done 2026-12-20:** top screen: opponents in a row, turn/phase/stack strip, your battlefield, and the log (or a graveyard/exile list). Bottom screen: message, OK/Cancel/Quit, and your hand as card images. Controller focus is our own (`Nav.kt`): the two screens are separate windows, so Compose focus can't move between them. The D-pad (hat axis, left stick, or D-pad keys) moves to the nearest item and crosses screens at the edges. A selects, B cancels/backs out, X is OK/pass, Y zooms a card (image + rules text), L1/R1 jump to the top/bottom screen, Start jumps to Quit. Touching hides the focus ring. Images: Scryfall by set and collector number (falling back to the name), one request at a time, 120 ms apart, cached in the app cache; offline and tokens fall back to text tiles. Tested on the emulator with key events: lobby, deck picker, mulligan, coin toss, playing a land, casting and paying mana from the top screen, discard, graveyard panel, a reveal prompt, quitting. **Not tested:** anything on the Thor, including the hat D-pad and stick (the emulator can't inject axis motion), and the bottom display's real density. Known: in touch mode Android eats the first D-pad *key* to leave touch mode (the Thor's hat D-pad isn't a key, so it shouldn't apply there). Deferred: the "download images for my decks" button. |
 | 5 | **Polish** | Auto-yield and game speed, save and resume a game in progress, a single-screen layout for phones, a release APK on GitHub. **Done 2026-12-20:** Settings (lobby): *auto-pass when I can't respond* (Forge's no-actions auto-pass, on by default; it passes your own main phase too when nothing is castable, attacks still ask), *stop at opponents' end steps* (for instants), and *fast mode* (drops Forge's 200 ms step / 400 ms resolve pauses; AI thinking time is unchanged). Save/resume: saved whenever you have priority with an empty stack (in practice your main phases) using Forge's `GameState` board dump plus commander tax and commander damage; resumed from the lobby as a Puzzle-type game with Commander rules, which skips the coin toss and mulligans. Quit gives the game up; closing the app keeps it. Lost on resume: anything after your last main phase, "until end of turn" effects, delayed triggers, AI memory, players already out; manifested/cloaked cards come back plain face-down (Forge crashes restoring them). One screen: board and the bottom-screen panel side by side (60/40), the log hidden when the board is narrow. Release: `release.yml` publishes a signed APK on a `v*` tag, with the key from repository secrets. Tested on the emulator: resume after force-stop matched turn, life, hands, libraries, boards, commander tax and damage, then played on 24 turns; end-step stop; settings and phone layout with the controller. v0.1.0 published 2026-12-20, signer `CN=Commander Thor` (SHA-256 45:43:FB:29…83:2B). **Not tested:** anything on the Thor, a real phone. |
-| 6 | **Human multiplayer** (later) | To be planned once v1 is done. |
+| 6 | **Visual redesign** | The table on the top screen, your cockpit on the bottom: a theme of our own, card-image tiles, playable/legal highlighting, arrows for targets and attacks, and a bottom screen that explains each choice. Steps and checks in [§10](#10-phase-6-visual-redesign). |
+| 7 | **Human multiplayer** (later) | To be planned once v1 is done. |
 
 ## 8. Risks and open questions
 
@@ -184,3 +188,75 @@ Each phase ends with something runnable on the Thor.
 1. **Opponents:** v1 is 3 AI only. Human multiplayer comes later, as a phase after Phase 5.
 2. **Engine:** Forge's engine with our own UI. Playing offline is a requirement, which rules out the XMage client.
 3. **Devices:** test on the AYN Thor only. Other devices rely on the single-screen fallback.
+
+## 10. Phase 6: visual redesign
+
+Mockups (both screens, at real Thor pixels): main phase, choosing a target, and
+declaring attackers, on a private design canvas
+(https://claude.ai/artifact/FPfy7SXng5uAMJsAjKxwG2, visible only to the owner).
+Playmat (an XMage web client) was the reference for how play *works*: arrows
+for targets and attacks, one main button named for what it does, lands grouped
+with an untapped count. The look is deliberately our own.
+
+**Look.** Ground slate navy `#0E1322`, surfaces `#161D31`/`#1E2740`, text
+`#E8ECF4`, secondary `#9AA6BF`. Each colour has one meaning:
+
+| Colour | Means |
+|---|---|
+| Teal `#3AD6B9` | You can act on it: a playable card, a legal target, the main button |
+| White ring | Controller focus |
+| Coral `#FF6B5A` | Combat: attackers, arrows, incoming damage |
+| Grey | Status only: tapped, summoning sick, not playable |
+
+Card colour identity shows as a band on each tile. Headings and numbers in
+Sora, body text in IBM Plex Sans; both are OFL, bundled in `res/font` so the
+app stays offline. Labels in sentence case.
+
+**Steps.** Each step ships on its own, is tested on the Thor with the real
+controller, and keeps the phone (single-screen) layout working.
+
+1. **Theme.** `Theme.kt`: the colours, fonts and type sizes above, applied to
+   the lobby, deck picker, settings and game screens. No layout changes yet.
+2. **Card tiles.** One `CardTile` used everywhere: the Scryfall image
+   (already cached by `Images.kt`), colour band, power/toughness badge, tapped
+   cards turned sideways, a mark for summoning sickness, counters. Lands
+   grouped as chips with "N untapped of M". Text-only fallback when offline.
+3. **Top screen: the table.** Opponent panels (life large, hand, library,
+   graveyard, commander tax, their board), a turn bar with all seven phases
+   and the stack, your board with the command zone showing the cost to cast
+   your commander now (base + tax). The log moves to the bottom screen.
+4. **Bottom screen: the cockpit.** The prompt as a context line, a headline
+   and buttons named by Forge's button text with their controller letter.
+   Playable cards in teal from Forge's `getActionableCards` (behind
+   `UI_SHOW_ACTIONABLE_HIGHLIGHTS`), the rest dimmed. A details panel that
+   follows focus replaces the Y zoom (Y then opens a full-screen view). Tabs
+   for Hand, Log, Graveyard and Exile on L2/R2.
+5. **Targeting.** While a prompt asks for targets: legal targets glow teal on
+   the table and everything else dims; the bottom screen lists the legal
+   targets by player (the D-pad works in either place) and the buttons name
+   the result ("Exile Ghired", "No target"). An overlay on the top screen draws
+   a dotted arrow from the source to the focused target, and each stack item
+   draws arrows to its targets (`StackItemView.getTargetCards/Players`). Arrow
+   ends come from the rectangles `Nav.kt` already records for every target.
+6. **Combat.** Declaring attackers: one row per creature on the bottom
+   screen, A toggles it, left/right picks the player it attacks (Forge's
+   `InputAttack`: select the defender, then the creature), Y sends everything
+   at one player, and a forecast shows each opponent's life if unblocked.
+   Coral arrows from attackers to the defending player's panel come from
+   `CombatView`. Blocking on opponents' turns uses the same rows (Forge's
+   `InputBlock`: select the attacker, then your blocker), with arrows back to
+   the attacker.
+7. **Release v0.2.0** after a full game on the Thor with the controller only.
+
+**To confirm while building** (not yet checked):
+
+- `getActionableCards` lives on `PlayerControllerHuman`; we need a path to it
+  from `ComposeGuiGame`, and its cost per priority (Forge budgets 50–1500 ms).
+- Reassigning an attacker to a different player through `InputAttack` (the
+  source suggests selecting the new defender, then the attacker).
+- Blocking has never been tested with a real block (Phase 2 note).
+- Image tiles on the opponents' boards: memory and Scryfall request volume
+  with ~40 permanents on the table (the cache holds 60 bitmaps).
+- The Thor's real bottom-screen density, and the hat D-pad, are still
+  untested on the device.
+
