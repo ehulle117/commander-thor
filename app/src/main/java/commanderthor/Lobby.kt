@@ -47,9 +47,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val Good = Color(0xFF66BB6A)
-private val Warn = Color(0xFFFFB74D)
-private val Bad = Color(0xFFEF5350)
+private val Good = Ink.Accent
+private val Warn = Ink.Warn
+private val Bad = Ink.Combat
 
 sealed interface LobbyScreen {
     data object Setup : LobbyScreen
@@ -113,7 +113,7 @@ private fun Setup() {
         if (saved != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NavButton("Resume game", key = "resume") { GameSession.resume() }
             Text("Turn ${saved.turn}: ${saved.decks.first().shortName} vs ${saved.decks.drop(1).joinToString { it.shortName }}",
-                fontSize = 12.sp, color = Color.Gray, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                fontSize = 12.sp, color = Ink.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         val problem by SaveGame.problem.collectAsStateWithLifecycle()
         problem?.let { Text(it, color = Warn, fontSize = 12.sp) }
@@ -124,7 +124,7 @@ private fun Setup() {
                 Text(if (i == 0) "You" else "AI $i", Modifier.width(56.dp), fontWeight = FontWeight.Bold)
                 Column(Modifier.weight(1f)) {
                     Text(ref?.name ?: if (i == 0) "Choose your deck" else "Random precon", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    ref?.let { infos[it.file] }?.let { Text(subtitle(it), fontSize = 12.sp, color = Color.Gray, maxLines = 1) }
+                    ref?.let { infos[it.file] }?.let { Text(subtitle(it), fontSize = 12.sp, color = Ink.Muted, maxLines = 1) }
                 }
                 Text("Change", color = MaterialTheme.colorScheme.primary)
             }
@@ -155,7 +155,7 @@ private fun SettingsScreen() {
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(t.label)
-                    Text(t.help, fontSize = 12.sp, color = Color.Gray)
+                    Text(t.help, fontSize = 12.sp, color = Ink.Muted)
                 }
                 androidx.compose.material3.Switch(on, { t.set(it) })
             }
@@ -192,9 +192,9 @@ private fun Picker(seat: Int) {
             "WUBRG".forEach { c ->
                 val on = c in colors
                 val toggle = { colors = if (on) colors.replace(c.toString(), "") else colors + c }
-                Box(Modifier.nav("color" to c, onActivate = toggle).background(if (on) MaterialTheme.colorScheme.primary else Color.DarkGray, MaterialTheme.shapes.small)
+                Box(Modifier.nav("color" to c, onActivate = toggle).background(if (on) MaterialTheme.colorScheme.primary else Ink.Raised, MaterialTheme.shapes.small)
                     .clickable(onClick = toggle).padding(horizontal = 10.dp, vertical = 8.dp)) {
-                    Text(c.toString(), color = if (on) Color.Black else Color.White, fontWeight = FontWeight.Bold)
+                    Text(c.toString(), color = if (on) Ink.Ground else Ink.Text, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -213,7 +213,7 @@ private fun Picker(seat: Int) {
                 Lobby.seats.value = Lobby.seats.value.map { if (it == p) null else it }
                 Lobby.preview.value = null
             }
-            Text("${decks.size} deck${if (decks.size == 1) "" else "s"} · ★ = imported", fontSize = 12.sp, color = Color.Gray)
+            Text("${decks.size} deck${if (decks.size == 1) "" else "s"} · ★ = imported", fontSize = 12.sp, color = Ink.Muted)
         }
     }
 }
@@ -229,7 +229,7 @@ private fun DeckRow(key: Any, title: String, subtitle: String, selected: Boolean
         .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
         .clickable(onClick = onClick).padding(vertical = 6.dp, horizontal = 6.dp)) {
         Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (subtitle.isNotEmpty()) Text(subtitle, fontSize = 12.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (subtitle.isNotEmpty()) Text(subtitle, fontSize = 12.sp, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -341,7 +341,7 @@ private fun DeckDetail(title: String, deck: Deck, report: ImportResult?) {
         report?.notFound?.takeIf { it.isNotEmpty() }?.let {
             Text("Not in Forge (${it.size}), left out: ${it.joinToString(", ")}", color = Bad)
         }
-        report?.notes?.forEach { Text(it, color = Color.Gray, fontSize = 13.sp) }
+        report?.notes?.forEach { Text(it, color = Ink.Muted, fontSize = 13.sp) }
         HorizontalDivider()
         // One list (headers + cards) poured into 4 even columns, like a printed decklist.
         val lines = Decks.groups(deck).flatMap { (group, cards) ->

@@ -49,9 +49,9 @@ import forge.interfaces.IGameController
 import forge.util.ThreadUtil
 
 // Colors for selection state (Forge's convention: selectable = can be picked now, chosen = already picked).
-val Selectable = Color(0xFF4CAF50)
-val Chosen = Color(0xFFFFC107)
-private val Attacking = Color(0xFFE53935)
+val Selectable = Ink.Accent
+val Chosen = Ink.Picked
+private val Attacking = Ink.Combat
 
 /** Runs a player action on Forge's game thread, as Forge's own UIs do (it may block for prompts). */
 fun act(gui: ComposeGuiGame, action: (IGameController) -> Unit) =
@@ -96,7 +96,7 @@ private fun StartInfo() {
             style = MaterialTheme.typography.bodyLarge,
         )
         Text("Controller: D-pad moves (past the edge to the other screen), A selects, B back/cancel, X OK, " +
-            "Y zooms a card, L1/R1 jump to the top/bottom screen, Start jumps to Quit.", color = Color.Gray)
+            "Y zooms a card, L1/R1 jump to the top/bottom screen, Start jumps to Quit.", color = Ink.Muted)
     }
 }
 
@@ -137,13 +137,13 @@ private fun Middle(gui: ComposeGuiGame, b: BoardUi) {
             Text("Turn ${b.turn}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
             Text(b.phase, fontSize = 11.sp, maxLines = 1)
         }
-        if (b.stack.isNotEmpty()) Text("Stack ▸", fontSize = 11.sp, color = Color.Gray)
+        if (b.stack.isNotEmpty()) Text("Stack ▸", fontSize = 11.sp, color = Ink.Muted)
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             b.stack.take(4).forEach { s ->
                 val pick = { act(gui) { it.selectStackItem(s.view) } }
                 Text(s.text, fontSize = 10.sp, lineHeight = 11.sp, maxLines = 4, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
-                        .border(1.dp, if (s.selectable) Selectable else Color.Gray, RoundedCornerShape(4.dp))
+                        .border(1.dp, if (s.selectable) Selectable else Ink.Line, RoundedCornerShape(4.dp))
                         .nav("stack" to s.view.id, onZoom = s.view.sourceCard?.let { c -> { zoom(c) } }, onActivate = pick)
                         .combinedClickable(onClick = pick, onLongClick = { s.view.sourceCard?.let(::zoom) })
                         .padding(3.dp))
@@ -158,8 +158,8 @@ private fun PlayerPanel(gui: ComposeGuiGame, p: PlayerUi, modifier: Modifier, op
     val border = when {
         p.chosen -> Chosen
         p.selectable -> Selectable
-        p.isActive -> MaterialTheme.colorScheme.primary
-        else -> Color.DarkGray
+        p.isActive -> Ink.Muted
+        else -> Ink.Line
     }
     Column(modifier.fillMaxSize().border(if (p.isActive || p.selectable) 2.dp else 1.dp, border, RoundedCornerShape(6.dp)).padding(4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -177,7 +177,7 @@ private fun PlayerPanel(gui: ComposeGuiGame, p: PlayerUi, modifier: Modifier, op
             if (p.exile.isNotEmpty()) ZoneLink("ex ${p.exile.size}", ZoneView("${p.name}: exile", p.exile), openZone)
         }
         if (p.mana.isNotEmpty()) Text("pool ${p.mana}", fontSize = 11.sp, color = Chosen)
-        p.commanderInfo.forEach { Text(it, fontSize = 10.sp, color = Color.LightGray, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        p.commanderInfo.forEach { Text(it, fontSize = 10.sp, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 (p.command + p.permanents + p.lands).forEach { CardChip(gui, it) }
@@ -200,10 +200,10 @@ private fun ZonePanel(gui: ComposeGuiGame, z: ZoneView, onClose: () -> Unit) {
     LaunchedEffect(z.title) { if (Nav.visible) Nav.focusKey("zone-close") }
     val close = { onClose(); if (Nav.visible) Nav.focusKey(z.title) }
     NavKey(Nav.Btn.B, close)
-    Column(Modifier.fillMaxSize().border(1.dp, Color.Gray, RoundedCornerShape(6.dp)).padding(4.dp)) {
+    Column(Modifier.fillMaxSize().border(1.dp, Ink.Line, RoundedCornerShape(6.dp)).padding(4.dp)) {
         Text(z.title, fontWeight = FontWeight.Bold, fontSize = 12.sp)
         NavButton("Close", key = "zone-close", outlined = true, onClick = close)
-        if (z.cards.isEmpty()) Text("Empty", color = Color.Gray)
+        if (z.cards.isEmpty()) Text("Empty", color = Ink.Muted)
         LazyColumn(Modifier.weight(1f)) {
             items(z.cards) { c ->
                 val use = { act(gui) { it.selectCard(c, null, null) } }
@@ -219,7 +219,7 @@ private fun borderOf(c: CardUi) = when {
     c.chosen -> Chosen
     c.attacking -> Attacking
     c.selectable -> Selectable
-    else -> Color.Gray
+    else -> Ink.Line
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -230,14 +230,14 @@ fun CardChip(gui: ComposeGuiGame, c: CardUi) {
         Modifier.width(88.dp)
             .nav(c.view.id, onZoom = { zoom(c.view) }, onActivate = pick)
             .border(BorderStroke(if (c.selectable || c.chosen || c.attacking) 2.dp else 1.dp, borderOf(c)), RoundedCornerShape(4.dp))
-            .background(if (c.tapped) Color(0xFF2A2A2A) else Color(0xFF3A3F4A), RoundedCornerShape(4.dp))
+            .background(if (c.tapped) Ink.Surface else Ink.Raised, RoundedCornerShape(4.dp))
             .combinedClickable(onClick = pick, onLongClick = { zoom(c.view) })
             .padding(3.dp)
     ) {
         Text((if (c.count > 1) "${c.count}× " else "") + c.name, fontSize = 11.sp, lineHeight = 12.sp,
-            maxLines = 2, overflow = TextOverflow.Ellipsis, color = if (c.tapped) Color.Gray else Color.White)
+            maxLines = 2, overflow = TextOverflow.Ellipsis, color = if (c.tapped) Ink.Muted else Ink.Text)
         val tags = listOfNotNull(c.stats.ifEmpty { null }, "tapped".takeIf { c.tapped }, "sick".takeIf { c.sick })
-        if (tags.isNotEmpty()) Text(tags.joinToString(" · "), fontSize = 9.sp, lineHeight = 10.sp, color = Color.LightGray)
+        if (tags.isNotEmpty()) Text(tags.joinToString(" · "), fontSize = 9.sp, lineHeight = 10.sp, color = Ink.Muted)
     }
 }
 
@@ -302,14 +302,14 @@ private fun HandCard(gui: ComposeGuiGame, c: CardUi) {
             .nav(c.view.id, onZoom = { zoom(c.view) }, onActivate = pick)
             .border(BorderStroke(if (c.selectable || c.chosen) 3.dp else 1.dp, borderOf(c)), RoundedCornerShape(5.dp))
             .clip(RoundedCornerShape(5.dp))
-            .background(Color(0xFF3A3F4A))
+            .background(Ink.Raised)
             .combinedClickable(onClick = pick, onLongClick = { zoom(c.view) })
     ) {
         if (img != null) Image(img, c.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else Column(Modifier.padding(4.dp)) {
             Text(c.name, fontSize = 12.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            Text(c.view.currentState.manaCost?.toString().orEmpty(), fontSize = 11.sp, color = Color.LightGray)
-            Text(c.view.currentState.type?.toString().orEmpty(), fontSize = 10.sp, lineHeight = 11.sp, color = Color.LightGray, maxLines = 3)
+            Text(c.view.currentState.manaCost?.toString().orEmpty(), fontSize = 11.sp, color = Ink.Muted)
+            Text(c.view.currentState.type?.toString().orEmpty(), fontSize = 10.sp, lineHeight = 11.sp, color = Ink.Muted, maxLines = 3)
             if (c.stats.isNotEmpty()) Text(c.stats, fontSize = 11.sp)
         }
     }

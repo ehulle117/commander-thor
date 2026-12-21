@@ -154,7 +154,7 @@ object Nav {
 }
 
 val LocalNavScreen = compositionLocalOf { Nav.Screen.Bottom }
-private val FocusRing = Color(0xFF29B6F6)
+private val FocusRing = Ink.Focus
 
 /**
  * Makes this element reachable with the controller: A runs [onActivate], Y runs [onZoom].

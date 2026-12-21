@@ -216,7 +216,13 @@ app stays offline. Labels in sentence case.
 controller, and keeps the phone (single-screen) layout working.
 
 1. **Theme.** `Theme.kt`: the colours, fonts and type sizes above, applied to
-   the lobby, deck picker, settings and game screens. No layout changes yet.
+   the lobby, deck picker, settings and game screens. No layout changes yet. **Done 2026-12-20:**
+   `Ink` colours and `AppTheme` (Material colour scheme + typography: Sora
+   semibold for display/headline/title, Plex for body/label) replace every
+   ad-hoc colour; variable fonts load per weight. Checked on the emulator
+   (lobby and a game); not yet on the Thor. Launcher icon added: an original
+   fanned hand with a crowned teal commander card, adaptive with a themed
+   (monochrome) layer.
 2. **Card tiles.** One `CardTile` used everywhere: the Scryfall image
    (already cached by `Images.kt`), colour band, power/toughness badge, tapped
    cards turned sideways, a mark for summoning sickness, counters. Lands

@@ -86,7 +86,7 @@ private fun ChooseView(p: Prompt.Choose) {
     val picked = remember { mutableStateListOf<Int>() }
     val single = p.max == 1 && !reveal
     Column(Modifier.fillMaxSize()) {
-        if (!reveal) Text(if (p.min == p.max) "Choose ${p.min}" else "Choose ${p.min} to ${p.max}", fontSize = 12.sp, color = Color.LightGray)
+        if (!reveal) Text(if (p.min == p.max) "Choose ${p.min}" else "Choose ${p.min} to ${p.max}", fontSize = 12.sp, color = Ink.Muted)
         LazyColumn(Modifier.weight(1f)) {
             itemsIndexed(p.items) { i, item ->
                 ItemRow(item, "c" to i, onClick = {
