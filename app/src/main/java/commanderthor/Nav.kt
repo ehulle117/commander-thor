@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.dp
@@ -40,6 +41,7 @@ object Nav {
 
     class Target(val screen: Screen) {
         var rect = Rect.Zero
+        var shown = Rect.Zero // clipped by scrolling parents
         var activate: () -> Unit = {}
         var zoom: (() -> Unit)? = null
         /** Left/right on this element change it (-1/+1) instead of moving focus. */
@@ -66,7 +68,8 @@ object Nav {
 
     fun register(key: Any, t: Target) { targets[key] = t }
     /** Where [key] is on [screen], in that window's pixels. */
-    fun rect(key: Any, screen: Screen): Rect? = targets[key]?.takeIf { it.screen == screen }?.rect?.takeIf { it.width > 0f }
+    /** Where [key] is drawn on [screen]; null when it's off screen or mostly scrolled out of view (arrows skip it). */
+    fun rect(key: Any, screen: Screen): Rect? = targets[key]?.takeIf { it.screen == screen && it.rect.width > 0f && it.shown.width * it.shown.height >= it.rect.width * it.rect.height / 2 }?.rect
     fun moved() { layoutVersion++ }
     fun unregister(key: Any, t: Target) { if (targets[key] === t) targets.remove(key) }
 
@@ -186,7 +189,7 @@ fun Modifier.nav(key: Any, enabled: Boolean = true, onZoom: (() -> Unit)? = null
     }
     val ring = enabled && Nav.visible && Nav.focused == key && Nav.screen == screen
     bringIntoViewRequester(bring)
-        .onGloballyPositioned { val r = Rect(it.positionInWindow(), it.size.toSize()); if (r != target.rect) { target.rect = r; Nav.moved() } } // unclipped, so scrolled-away items stay reachable
+        .onGloballyPositioned { val r = Rect(it.positionInWindow(), it.size.toSize()); val v = it.boundsInWindow(); if (r != target.rect || v != target.shown) { target.rect = r; target.shown = v; Nav.moved() } } // unclipped, so scrolled-away items stay reachable
         .then(if (ring) Modifier.border(3.dp, FocusRing, RoundedCornerShape(6.dp)) else Modifier)
 }
 

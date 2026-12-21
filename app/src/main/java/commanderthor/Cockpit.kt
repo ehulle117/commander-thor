@@ -58,6 +58,8 @@ private val Round = RoundedCornerShape(6.dp)
 
 /** Forge's priority message is a status dump ("Priority: You Turn: 3 …"): say what you can do instead. */
 private fun headline(b: BoardUi, message: String) = when {
+    // Forge puts the spell's whole text first and the question last: keep "Card: Select target …" so it fits.
+    b.mode == Mode.Targeting && message.trim().contains('\n') -> listOfNotNull(b.targetSource?.currentState?.name, message.lines().last { it.isNotBlank() }.trim()).joinToString(": ")
     b.mode != Mode.Priority || !message.startsWith("Priority:") -> message
     b.stack.isNotEmpty() -> "Respond, or let ${b.stack.first().source?.currentState?.name ?: "the top of the stack"} resolve"
     b.myTurn && (b.phase == PhaseType.MAIN1 || b.phase == PhaseType.MAIN2) -> "Play a land or cast a spell"
@@ -170,7 +172,7 @@ private fun Tabs(gui: ComposeGuiGame, b: BoardUi, modifier: Modifier) {
                     fontSize = 12.sp, color = Ink.Muted,
                     modifier = Modifier.nav("zone-owner", onSide = cycle) { cycle(1) }.combinedClickable { cycle(1) }.padding(2.dp))
                 LazyColumn(body) {
-                    items(cards) { c -> CardRow(gui, "zone" to c.id, c, note = "", Ink.Line) { act(gui) { it.selectCard(c, null, null) } } }
+                    items(cards) { c -> CardRow(gui, "zone" to c.id, c, note = if (gui.isActionable(c)) "Playable" else "", if (gui.isActionable(c)) Ink.Accent else Ink.Line) { act(gui) { it.selectCard(c, null, null) } } }
                 }
                 if (cards.isEmpty()) Text("Empty", color = Ink.Faint, fontSize = 12.sp)
             }
@@ -221,7 +223,7 @@ private fun DetailsPanel(gui: ComposeGuiGame, b: BoardUi, modifier: Modifier) {
     Column(modifier.background(Ink.Surface, Round).padding(8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text("Focused card", fontSize = 10.sp, color = Ink.Faint)
         if (c == null) {
-            Text("Move onto a card with the D-pad to read it here. Long-press shows it full screen.", fontSize = 12.sp, color = Ink.Muted)
+            Text("Move onto a card with the D-pad to read it here. Y (or long-press) shows it full screen.", fontSize = 12.sp, color = Ink.Muted)
             return@Column
         }
         val s = c.currentState

@@ -93,7 +93,7 @@ object Board {
         val seat = all.indexOf(me).coerceAtLeast(0)
         val players = (all.drop(seat) + all.take(seat)).map { p ->
             val battlefield = p.battlefield?.toList().orEmpty().map { card(gui, it) }
-            val command = p.command?.toList().orEmpty()
+            val command = p.command?.toList().orEmpty().filter { !it.isImmutable || it.isEmblem } // effects like "X's Adventure" are bookkeeping, emblems are real
             PlayerUi(
                 view = p, name = p.name, life = p.life, counters = p.counters?.entrySet()?.joinToString(" ") { "${it.count} ${it.element}" }.orEmpty(), isMe = p == me,
                 isActive = p == game.playerTurn, lost = p.hasLost,
@@ -118,8 +118,12 @@ object Board {
             is InputPayMana -> Mode.Pay
             else -> Mode.Other
         }
+        // Forge doesn't refresh the combat view while blocks are being declared: read them from the engine then.
+        val declared = if (input !is InputBlock) emptyMap() else runCatching {
+            (gui.gameController as PlayerControllerHuman).game.combat?.let { c -> c.attackers.associate { it.id to c.getBlockers(it).map(CardView::get) } }
+        }.getOrNull().orEmpty()
         val combat = game.combat?.let { cv ->
-            cv.attackers.map { a -> AttackUi(a, cv.getDefender(a), cv.getBlockers(a)?.toList().orEmpty()) }
+            cv.attackers.map { a -> AttackUi(a, cv.getDefender(a), declared[a.id] ?: cv.getBlockers(a)?.toList().orEmpty()) }
         }.orEmpty()
         return BoardUi(
             players = players,

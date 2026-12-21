@@ -5,7 +5,7 @@ opponents), designed for the AYN Thor's two screens and usable on other
 dual-screen Android handhelds. Users can import their own decklists and pick
 from a built-in library of Commander precons.
 
-Status: **Phase 6 steps 1–6 built** (2026-12-21, emulator-tested); v0.2.0 waits on a controller-only game on the Thor. v0.1.1 is [released](https://github.com/ehulle117/commander-thor/releases/tag/v0.1.1), signed with the release key; tested on the Thor by injected controller input (2026-12-20). v1 is feature-complete. Phase 0 results are in [spikes/phase0/README.md](spikes/phase0/README.md).
+Status: **Phase 6 built and tested on the Thor** (2026-12-21, controller-only games, blocking fixed and re-checked); v0.2.0 is ready to tag once the physical L2/R2 triggers are checked. v0.1.1 is [released](https://github.com/ehulle117/commander-thor/releases/tag/v0.1.1), signed with the release key; tested on the Thor by injected controller input (2026-12-20). v1 is feature-complete. Phase 0 results are in [spikes/phase0/README.md](spikes/phase0/README.md).
 
 ---
 
@@ -268,8 +268,9 @@ controller, and keeps the phone (single-screen) layout working.
    the attacker.
    **Done 2026-12-21**, except Y "everything at one player": Forge's B
    (Alpha strike) already does that for the chosen player. Forge doesn't
-   refresh its combat view during declaration, so our combat picks call
-   `updateCombatForView` themselves.
+   refresh its combat view during declaration (blocks sit in "planned blockers"
+   until locked in), so the board reads declared blocks from the engine's live
+   combat while blocking.
 7. **Release v0.2.0** after a full game on the Thor with the controller only.
 
 **Checked while building** (emulator, 2026-12-21, injected controller input):
@@ -279,10 +280,25 @@ controller, and keeps the phone (single-screen) layout working.
   can pay light up during payment too.
 - Reassigning an attacker: works (pick the new player, then the attacker).
 - Targeting from the list and on the table, and the stack's target arrows.
-- Blocking: the rows listed the attackers and Forge accepted the picks, but
-  the screen didn't show the block (stale combat view). Fixed by refreshing
-  the view after each pick; **the fix is not yet re-tested**, since no later
-  AI attack gave a legal block. Test it on the Thor.
-- Still untested on the Thor: steps 2–6, the real bottom-screen density, the
-  hat D-pad, and L2/R2 (the Thor's triggers may not send these key codes).
+- Blocking: see the Thor check below.
+
+**Checked on the Thor** (2026-12-21, release build, injected controller input,
+two games — one played to the end, lost on turn 44):
+
+- Deck pick, mulligan, lands (incl. the land/cycling choice), discard, casting
+  from hand, from the command zone and from exile (adventure), auto-pay,
+  choice and ability-order dialogs, targeting from the list, attacking with
+  arrow and forecast, Hand/Log/Graveyard/Exile tabs, the details panel. The
+  bottom screen's density is fine.
+- Blocking: the block shows on both screens (row "Blocking", dotted coral
+  arrow), A again removes it, X confirms. The first try showed nothing:
+  refreshing Forge's combat view wasn't enough, so the board now reads
+  declared blocks from the engine.
+- Fixed from the test: arrows skip cards scrolled out of view; castable cards
+  in the Exile/Graveyard tabs light up; targeting headlines keep only
+  "Card: Select target …"; command-zone bookkeeping effects ("X's Adventure")
+  are hidden; the details hint names Y.
+- Still open: L2/R2 worked as injected key codes, but the Thor's physical
+  triggers are unchecked (they may send analog axes instead). On a fresh
+  launch the first D-pad press lands on the "You" deck row, not Resume.
 
