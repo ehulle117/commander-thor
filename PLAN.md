@@ -462,6 +462,9 @@ host on the `thor` AVD, a client on a phone AVD, connected through the host's
 5. **Save and resume:** none for network games in this phase (the save is a
    board dump on one device; reconnecting is the recovery). Single-player
    save/resume stays as is.
+   **Done 2026-12-21.** Network games are never saved (only single-player
+   attaches the save hook), and quitting one no longer deletes your saved
+   single-player game.
 6. **Release v0.3.0** after a full game with two people: the Thor hosting, plus
    one real second device over Wi-Fi, and one game joined over Tailscale.
 
