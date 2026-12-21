@@ -8,3 +8,5 @@ Commander for Android: you against three AI opponents, offline, on [Forge](https
 - Card images come from Scryfall when first shown (needs a connection once); everything else is offline.
 
 Known limits: AI opponents only. A resumed game restarts from your last main phase and forgets "until end of turn" effects; manifested/cloaked cards come back as plain face-down cards.
+
+**New in 0.1.1:** Y now closes a zoomed card (before, only B did). Installs over 0.1.0 and keeps your decks and saved game.

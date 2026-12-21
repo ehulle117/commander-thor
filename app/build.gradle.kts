@@ -13,8 +13,8 @@ android {
         applicationId = "io.github.ehulle117.commanderthor"
         minSdk = 33 // Android 13, what the Thor runs
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
         buildConfigField("String", "FORGE_TAG", "\"$forgeTag\"")
     }
     buildFeatures { compose = true; buildConfig = true }
