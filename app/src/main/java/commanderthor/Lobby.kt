@@ -56,6 +56,7 @@ sealed interface LobbyScreen {
     /** Choosing the deck for a seat: 0 = you, 1-3 = AI opponents. */
     data class Pick(val seat: Int) : LobbyScreen
     data object Import : LobbyScreen
+    data object Settings : LobbyScreen
 }
 
 /** The pre-game screens' state. The bottom screen holds the controls, the top screen shows the deck in focus. */
@@ -97,6 +98,7 @@ fun LobbyBottom() {
         LobbyScreen.Setup -> Setup()
         is LobbyScreen.Pick -> Picker(s.seat)
         LobbyScreen.Import -> Import()
+        LobbyScreen.Settings -> SettingsScreen()
     }
 }
 
@@ -104,7 +106,17 @@ fun LobbyBottom() {
 private fun Setup() {
     val seats by Lobby.seats.collectAsStateWithLifecycle()
     val infos by Decks.infos.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val engine by ForgeEngine.state.collectAsStateWithLifecycle()
+    // Read once each time this screen opens (e.g. after a game); needs the decks loaded.
+    val saved = remember(engine) { if (engine is ForgeEngine.State.Ready) SaveGame.summary() else null }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (saved != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NavButton("Resume game", key = "resume") { GameSession.resume() }
+            Text("Turn ${saved.turn}: ${saved.decks.first().shortName} vs ${saved.decks.drop(1).joinToString { it.shortName }}",
+                fontSize = 12.sp, color = Color.Gray, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        val problem by SaveGame.problem.collectAsStateWithLifecycle()
+        problem?.let { Text(it, color = Warn, fontSize = 12.sp) }
         Text("New game", style = MaterialTheme.typography.titleLarge)
         seats.forEachIndexed { i, ref ->
             Row(Modifier.fillMaxWidth().nav("seat" to i) { Lobby.go(LobbyScreen.Pick(i)) }.clickable { Lobby.go(LobbyScreen.Pick(i)) }.padding(vertical = 6.dp),
@@ -117,9 +129,36 @@ private fun Setup() {
                 Text("Change", color = MaterialTheme.colorScheme.primary)
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NavButton("Start game", enabled = seats[0] != null) { GameSession.start(seats[0]!!, seats.drop(1)) }
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val start = { GameSession.start(seats[0]!!, seats.drop(1)) }
+            if (saved != null && seats[0] != null) ConfirmButton("Start game", "Tap again: ends the saved game", navKey = "Start game", onConfirm = start)
+            else NavButton("Start game", enabled = seats[0] != null, onClick = start)
             NavButton("Import a deck", outlined = true) { Lobby.go(LobbyScreen.Import) }
+            NavButton("Settings", outlined = true) { Lobby.go(LobbyScreen.Settings) }
+        }
+    }
+}
+
+@Composable
+private fun SettingsScreen() {
+    val back = { Lobby.go(LobbyScreen.Setup) }
+    NavKey(Nav.Btn.B, back)
+    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            NavButton("‹ Back (B)", key = "back", outlined = true, onClick = back)
+            Text("  Settings", style = MaterialTheme.typography.titleMedium)
+        }
+        Settings.all.forEach { t ->
+            val on by t.on.collectAsStateWithLifecycle()
+            val flip = { t.set(!on) }
+            Row(Modifier.fillMaxWidth().nav(t.key, onActivate = flip).clickable(onClick = flip).padding(6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(t.label)
+                    Text(t.help, fontSize = 12.sp, color = Color.Gray)
+                }
+                androidx.compose.material3.Switch(on, { t.set(it) })
+            }
         }
     }
 }

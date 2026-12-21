@@ -2,7 +2,15 @@
 
 4-player Magic: The Gathering Commander (you vs. 3 AI) for the AYN Thor and other dual-screen Android handhelds. It runs fully offline on [Forge](https://github.com/Card-Forge/forge)'s rules engine and AI. GPL-3.0.
 
-Status: Phase 4 (dual-screen layout, controller navigation, card images). See [PLAN.md](PLAN.md).
+Status: Phase 5 (polish: settings, save/resume, phone layout, release builds). See [PLAN.md](PLAN.md).
+
+## Install
+
+Download the APK from [Releases](https://github.com/ehulle117/commander-thor/releases) and open it on the device. Android 13 or newer. On a single screen the board and your hand sit side by side.
+
+## Playing
+
+The lobby has your seat and three AI seats (random precons unless you pick), deck import, and Settings: auto-pass when you can't respond (on), stop at opponents' end steps, fast mode. The game saves at each of your main phases; close the app and use **Resume game** in the lobby. **Quit** in a game gives it up.
 
 ## Build
 
@@ -34,4 +42,8 @@ adb shell am broadcast -a commanderthor.TEST --es c state                    # d
 adb logcat -s CT:I
 ```
 
-Other commands: `ok`, `cancel`, `card:<name>`, `player:<name>`, `answer:<n,n…>` (indexes into the open dialog; empty = none), `text:<s>`, `import:<decklist>` (lines joined with a literal `\n`; saved as "Test import"), `check` (Commander legality of every deck), `nav` (controller focus). Controller input: `adb shell input dpad keyevent KEYCODE_DPAD_DOWN`, `adb shell input gamepad keyevent KEYCODE_BUTTON_A`.
+Other commands: `ok`, `cancel`, `card:<name>`, `player:<name>`, `answer:<n,n…>` (indexes into the open dialog; empty = none), `text:<s>`, `import:<decklist>` (lines joined with a literal `\n`; saved as "Test import"), `check` (Commander legality of every deck), `nav` (controller focus), `resume`, `saved`, `savefile`. Controller input: `adb shell input dpad keyevent KEYCODE_DPAD_DOWN`, `adb shell input gamepad keyevent KEYCODE_BUTTON_A`.
+
+## Releasing
+
+Push a tag like `v0.1.0`: `.github/workflows/release.yml` builds an APK signed with the release key and publishes it with `RELEASE_NOTES.md`. The key lives only in the repository secrets `RELEASE_KEYSTORE_BASE64` and `RELEASE_KEYSTORE_PASSWORD` (alias `commanderthor`). Locally, `CT_KEYSTORE`/`CT_KEYSTORE_PASSWORD` select it; without them builds use the debug key. Bump `versionCode`/`versionName` in `app/build.gradle.kts` first.

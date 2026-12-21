@@ -14,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -56,15 +57,21 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) // AI turns can run longer than the screen timeout
         ForgeEngine.start(this)
         Images.init(this)
+        Settings.init(this)
+        SaveGame.init(filesDir)
         TestHook.register(this)
         Lobby.openFile = { openFile.launch(arrayOf("*/*")) }
         bottom = showBottomScreen()
         val dualScreen = bottom != null
         setContent {
             Theme {
-                if (dualScreen) Screen(Nav.Screen.Top) { TopScreen() } else Column {
-                    Box(Modifier.weight(1f)) { Screen(Nav.Screen.Top) { TopScreen() } }
-                    Box(Modifier.weight(1f)) { Screen(Nav.Screen.Bottom) { BottomScreen() } }
+                // One screen (a phone): board on the left, the bottom screen's panel on the right,
+                // and one controller screen across both, so the D-pad moves between them directly.
+                if (dualScreen) Screen(Nav.Screen.Top) { TopScreen() } else Screen(Nav.Screen.Bottom) {
+                    Row {
+                        Box(Modifier.weight(0.6f)) { TopScreen() }
+                        Box(Modifier.weight(0.4f)) { BottomScreen() }
+                    }
                 }
             }
         }

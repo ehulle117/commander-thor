@@ -66,7 +66,7 @@ object Board {
             players = players,
             hand = me?.hand?.toList().orEmpty().map { card(gui, it) },
             stack = game.stack?.toList().orEmpty().map { StackUi(it, it.text ?: it.toString(), gui.isSelectable(it)) },
-            turn = game.turn,
+            turn = GameSession.turn() ?: game.turn, // the view's turn misses a resumed game's restored turn until the next one
             phase = game.phase?.let { "${game.playerTurn?.name}: $it" } ?: "",
             log = game.gameLog?.getLogEntries(null).orEmpty().take(15).map { it.message() },
             gameOver = game.isGameOver,

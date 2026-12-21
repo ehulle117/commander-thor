@@ -23,8 +23,18 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     // Release = not debuggable: Forge's AI runs 6-10x slower in a debuggable build (Phase 0).
-    // Signed with the debug key so it can be sideloaded; a real key comes with the first public release.
-    buildTypes { release { signingConfig = signingConfigs.getByName("debug") } }
+    // Published APKs are signed with the release key, passed in by the release workflow (never committed).
+    // Without it (local and CI builds) the debug key signs, which can't update a published install.
+    val releaseKey = System.getenv("CT_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
+    signingConfigs {
+        if (releaseKey != null) create("release") {
+            storeFile = releaseKey
+            storePassword = System.getenv("CT_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("CT_KEY_ALIAS") ?: "commanderthor"
+            keyPassword = System.getenv("CT_KEY_PASSWORD") ?: System.getenv("CT_KEYSTORE_PASSWORD")
+        }
+    }
+    buildTypes { release { signingConfig = signingConfigs.getByName(if (releaseKey != null) "release" else "debug") } }
     packaging { resources { excludes += setOf("META-INF/**") } }
 }
 

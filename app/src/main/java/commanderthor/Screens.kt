@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -89,7 +90,7 @@ private fun StartInfo() {
                 is ForgeEngine.State.Loading -> "${s.step}…"
                 is ForgeEngine.State.Ready ->
                     "Engine ready: ${"%,d".format(s.cards)} cards, ${s.precons} Commander precons. " +
-                        "Choose your deck and opponents on the bottom screen, or import your own deck."
+                        "Choose your deck and opponents, or import your own deck."
                 is ForgeEngine.State.Failed -> "Engine failed:\n${s.error}"
             },
             style = MaterialTheme.typography.bodyLarge,
@@ -106,6 +107,8 @@ private data class ZoneView(val title: String, val cards: List<CardView>)
 private fun BoardView(gui: ComposeGuiGame, b: BoardUi) {
     var zone by remember { mutableStateOf<ZoneView?>(null) }
     val openZone: (ZoneView) -> Unit = { zone = it }
+    BoxWithConstraints {
+    val roomForLog = maxWidth >= 800.dp // a phone's board is narrower: the log goes, graveyards still open there
     Row(Modifier.fillMaxSize().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // Opponents in a row on top, the stack and phase in the middle, your battlefield below.
@@ -115,13 +118,14 @@ private fun BoardView(gui: ComposeGuiGame, b: BoardUi) {
             Middle(gui, b)
             b.players.firstOrNull()?.let { PlayerPanel(gui, it, Modifier.weight(0.56f), openZone) }
         }
-        Box(Modifier.width(170.dp).fillMaxHeight()) {
-            val z = zone
+        val z = zone
+        if (z != null || roomForLog) Box(Modifier.width(170.dp).fillMaxHeight()) {
             if (z != null) ZonePanel(gui, z) { zone = null }
             else LazyColumn {
                 items(b.log) { Text(it, fontSize = 10.sp, lineHeight = 12.sp, modifier = Modifier.padding(bottom = 2.dp)) }
             }
         }
+    }
     }
 }
 

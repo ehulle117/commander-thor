@@ -139,10 +139,11 @@ class ComposeGuiGame : AbstractGuiGame() {
     /**
      * Which steps give the human priority when nothing is on the stack. Forge still stops for
      * anything that needs a decision (attackers, blockers, targets, responses to spells).
-     * ponytail: fixed stops (your main phases); per-phase toggles and auto-yield come in Phase 5.
+     * Stops: your main phases, plus opponents' end steps if [Settings.stopOpponentEnd] is on.
      */
     override fun isUiSetToSkipPhase(playerTurn: PlayerView, phase: PhaseType): Boolean =
-        !(isLocalPlayer(playerTurn) && (phase == PhaseType.MAIN1 || phase == PhaseType.MAIN2))
+        if (isLocalPlayer(playerTurn)) phase != PhaseType.MAIN1 && phase != PhaseType.MAIN2
+        else !(phase == PhaseType.END_OF_TURN && Settings.stopOpponentEnd.on.value)
 
     // Commander has no sideboarding, and Forge's mobile UI never implements this one either.
     override fun sideboard(sideboard: CardPool?, main: CardPool?, message: String?): List<PaperCard> = emptyList()

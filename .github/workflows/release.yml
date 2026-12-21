@@ -1,0 +1,42 @@
+name: release
+
+# Push a tag like v0.1.0 to publish a signed APK as a GitHub release.
+# Needs repository secrets: RELEASE_KEYSTORE_BASE64 (the .jks, base64) and RELEASE_KEYSTORE_PASSWORD.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.m2/repository
+            .forge/forge-res-*.zip
+          key: forge-${{ hashFiles('scripts/build-forge.sh') }}
+      - run: scripts/build-forge.sh
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build signed APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          CT_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo "RELEASE_KEYSTORE_BASE64 secret is missing"; exit 1; }
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          CT_KEYSTORE="$RUNNER_TEMP/release.jks" ./gradlew assembleRelease
+          rm "$RUNNER_TEMP/release.jks"
+          cp app/build/outputs/apk/release/app-release.apk "commander-thor-${GITHUB_REF_NAME}.apk"
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "commander-thor-${GITHUB_REF_NAME}.apk" --title "Commander Thor $GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md
