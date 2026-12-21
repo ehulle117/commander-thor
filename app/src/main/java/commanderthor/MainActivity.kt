@@ -138,7 +138,8 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_BUTTON_A -> Nav.activate()
             KeyEvent.KEYCODE_BUTTON_B -> Nav.press(Nav.Btn.B)
             KeyEvent.KEYCODE_BUTTON_X -> Nav.press(Nav.Btn.X)
-            KeyEvent.KEYCODE_BUTTON_Y -> Nav.zoom()
+            // The zoom hides the hand card it came from, so Y closes it whatever has focus.
+            KeyEvent.KEYCODE_BUTTON_Y -> if (GameSession.detail.value != null) GameSession.detail.value = null else Nav.zoom()
             KeyEvent.KEYCODE_BUTTON_L1 -> Nav.switchTo(Nav.Screen.Top)
             KeyEvent.KEYCODE_BUTTON_R1 -> Nav.switchTo(Nav.Screen.Bottom)
             KeyEvent.KEYCODE_BUTTON_START -> Nav.press(Nav.Btn.Start)
