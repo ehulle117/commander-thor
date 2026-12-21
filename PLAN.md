@@ -5,7 +5,7 @@ opponents), designed for the AYN Thor's two screens and usable on other
 dual-screen Android handhelds. Users can import their own decklists and pick
 from a built-in library of Commander precons.
 
-Status: **Phase 6 built and tested on the Thor** (2026-12-21, controller-only games, blocking fixed and re-checked); v0.2.0 is ready to tag once the physical L2/R2 triggers are checked. v0.1.1 is [released](https://github.com/ehulle117/commander-thor/releases/tag/v0.1.1), signed with the release key; tested on the Thor by injected controller input (2026-12-20). v1 is feature-complete. Phase 0 results are in [spikes/phase0/README.md](spikes/phase0/README.md).
+Status: **Phase 6 done**; v0.2.0 released 2026-12-21 after controller-only games on the Thor. v0.1.1 is [released](https://github.com/ehulle117/commander-thor/releases/tag/v0.1.1), signed with the release key; tested on the Thor by injected controller input (2026-12-20). v1 is feature-complete. Phase 0 results are in [spikes/phase0/README.md](spikes/phase0/README.md).
 
 ---
 
@@ -298,7 +298,7 @@ two games — one played to the end, lost on turn 44):
   in the Exile/Graveyard tabs light up; targeting headlines keep only
   "Card: Select target …"; command-zone bookkeeping effects ("X's Adventure")
   are hidden; the details hint names Y.
-- Still open: L2/R2 worked as injected key codes, but the Thor's physical
-  triggers are unchecked (they may send analog axes instead). On a fresh
+- L2/R2: the Thor's physical triggers switch tabs (checked by the user).
+- Still open: on a fresh
   launch the first D-pad press lands on the "You" deck row, not Resume.
 
