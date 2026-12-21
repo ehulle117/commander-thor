@@ -26,9 +26,23 @@ object Settings {
         "No pause between steps and when spells resolve. Harder to follow what the AI does.", false)
     val all = listOf(autoPass, stopOpponentEnd, fast)
 
+    /** Your name in network games; defaults to the device's name. */
+    val name = MutableStateFlow("")
+    fun setName(v: String) { name.value = v; sp.edit().putString("name", v).apply() }
+
+    /** Hosts you joined, most recent first. */
+    val hosts = MutableStateFlow(listOf<String>())
+    fun joined(address: String) {
+        hosts.value = (listOf(address) + hosts.value.filter { it != address }).take(4)
+        sp.edit().putString("hosts", hosts.value.joinToString("\n")).apply()
+    }
+
     fun init(context: Context) {
         sp = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
         all.forEach { it.load() }
+        val device = android.provider.Settings.Global.getString(context.contentResolver, "device_name") ?: android.os.Build.MODEL
+        name.value = sp.getString("name", null) ?: device
+        hosts.value = sp.getString("hosts", "")!!.split('\n').filter { it.isNotBlank() }
     }
 
     /** Forge must be initialized; called at game start and on every change. */

@@ -164,6 +164,9 @@ object Nav {
     private fun gap(a0: Float, a1: Float, b0: Float, b1: Float) = maxOf(0f, b0 - a1, a0 - b1)
 
     /** For the test hook: what is focused. */
+    /** Test hook: focus the control whose key prints as [name] (e.g. "Host game", "(seat, 1)"). */
+    fun focusNamed(name: String) = targets.keys.firstOrNull { it.toString() == name }?.let(::focusKey)
+
     fun describe() = "screen=$screen focused=$focused visible=$visible targets=${onScreen(screen).size}"
 }
 

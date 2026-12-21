@@ -54,9 +54,13 @@ private val Bad = Ink.Combat
 sealed interface LobbyScreen {
     data object Setup : LobbyScreen
     /** Choosing the deck for a seat: 0 = you, 1-3 = AI opponents. */
-    data class Pick(val seat: Int) : LobbyScreen
+    data class Pick(val seat: Int, val back: LobbyScreen = Setup) : LobbyScreen
     data object Import : LobbyScreen
     data object Settings : LobbyScreen
+    /** Hosting a game with friends: addresses to read out, who's in, Start. */
+    data object Host : LobbyScreen
+    /** Joining a friend's game. */
+    data object Join : LobbyScreen
 }
 
 /** The pre-game screens' state. The bottom screen holds the controls, the top screen shows the deck in focus. */
@@ -64,6 +68,10 @@ object Lobby {
     val screen = MutableStateFlow<LobbyScreen>(LobbyScreen.Setup)
     /** Seat 0 is you; a null AI seat gets a random precon. */
     val seats = MutableStateFlow(listOf<DeckRef?>(null, null, null, null))
+    /** AI seats (1-3) left open for friends on other devices. */
+    val friends = MutableStateFlow(setOf<Int>())
+    /** Why hosting failed, shown on the setup screen. */
+    val hostProblem = MutableStateFlow<String?>(null)
     /** The deck shown on the top screen. */
     val preview = MutableStateFlow<DeckRef?>(null)
     val importName = MutableStateFlow("")
@@ -96,15 +104,18 @@ fun LobbyBottom() {
     }
     when (val s = screen) {
         LobbyScreen.Setup -> Setup()
-        is LobbyScreen.Pick -> Picker(s.seat)
+        is LobbyScreen.Pick -> Picker(s.seat, s.back)
         LobbyScreen.Import -> Import()
         LobbyScreen.Settings -> SettingsScreen()
+        LobbyScreen.Host -> HostScreen()
+        LobbyScreen.Join -> JoinScreen()
     }
 }
 
 @Composable
 private fun Setup() {
     val seats by Lobby.seats.collectAsStateWithLifecycle()
+    val friends by Lobby.friends.collectAsStateWithLifecycle()
     val infos by Decks.infos.collectAsStateWithLifecycle()
     val engine by ForgeEngine.state.collectAsStateWithLifecycle()
     // Read once each time this screen opens (e.g. after a game); needs the decks loaded.
@@ -121,18 +132,28 @@ private fun Setup() {
         seats.forEachIndexed { i, ref ->
             Row(Modifier.fillMaxWidth().nav("seat" to i) { Lobby.go(LobbyScreen.Pick(i)) }.clickable { Lobby.go(LobbyScreen.Pick(i)) }.padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Text(if (i == 0) "You" else "AI $i", Modifier.width(56.dp), fontWeight = FontWeight.Bold)
+                val friend = i in friends
+                Text(if (i == 0) "You" else if (friend) "Friend" else "AI $i", Modifier.width(64.dp), fontWeight = FontWeight.Bold)
                 Column(Modifier.weight(1f)) {
-                    Text(ref?.name ?: if (i == 0) "Choose your deck" else "Random precon", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    ref?.let { infos[it.file] }?.let { Text(subtitle(it), fontSize = 12.sp, color = Ink.Muted, maxLines = 1) }
+                    Text(if (friend) "Open: a friend joins from their device" else ref?.name ?: if (i == 0) "Choose your deck" else "Random precon",
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (!friend) ref?.let { infos[it.file] }?.let { Text(subtitle(it), fontSize = 12.sp, color = Ink.Muted, maxLines = 1) }
                 }
                 Text("Change", color = MaterialTheme.colorScheme.primary)
             }
         }
+        val hostProblem by Lobby.hostProblem.collectAsStateWithLifecycle()
+        hostProblem?.let { Text(it, color = Warn, fontSize = 12.sp) }
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val start = { GameSession.start(seats[0]!!, seats.drop(1)) }
-            if (saved != null && seats[0] != null) ConfirmButton("Start game", "Tap again: ends the saved game", navKey = "Start game", onConfirm = start)
-            else NavButton("Start game", enabled = seats[0] != null, onClick = start)
+            if (friends.isNotEmpty()) NavButton("Host game", enabled = seats[0] != null) {
+                Lobby.hostProblem.value = Net.host(seats[0]!!, seats.drop(1), friends)
+                if (Lobby.hostProblem.value == null) Lobby.go(LobbyScreen.Host)
+            } else {
+                val start = { GameSession.start(seats[0]!!, seats.drop(1)) }
+                if (saved != null && seats[0] != null) ConfirmButton("Start game", "Tap again: ends the saved game", navKey = "Start game", onConfirm = start)
+                else NavButton("Start game", enabled = seats[0] != null, onClick = start)
+            }
+            NavButton("Join a game", outlined = true) { Lobby.go(LobbyScreen.Join) }
             NavButton("Import a deck", outlined = true) { Lobby.go(LobbyScreen.Import) }
             NavButton("Settings", outlined = true) { Lobby.go(LobbyScreen.Settings) }
         }
@@ -148,6 +169,11 @@ private fun SettingsScreen() {
             NavButton("‹ Back (B)", key = "back", outlined = true, onClick = back)
             Text("  Settings", style = MaterialTheme.typography.titleMedium)
         }
+        val name by Settings.name.collectAsStateWithLifecycle()
+        val field = remember { FocusRequester() }
+        val keyboard = LocalSoftwareKeyboardController.current
+        OutlinedTextField(name, { Settings.setName(it.take(24)) }, Modifier.fillMaxWidth().focusRequester(field).nav("name") { field.requestFocus(); keyboard?.show() },
+            label = { Text("Your name in games with friends") }, singleLine = true)
         Settings.all.forEach { t ->
             val on by t.on.collectAsStateWithLifecycle()
             val flip = { t.set(!on) }
@@ -166,7 +192,7 @@ private fun SettingsScreen() {
 private fun subtitle(i: DeckInfo) = "${i.commanders.joinToString(" + ").ifEmpty { "No commander" }} · ${i.colors}"
 
 @Composable
-private fun Picker(seat: Int) {
+private fun Picker(seat: Int, back: LobbyScreen) {
     val myDecks by Decks.mine.collectAsStateWithLifecycle()
     val infos by Decks.infos.collectAsStateWithLifecycle()
     val preview by Lobby.preview.collectAsStateWithLifecycle()
@@ -180,12 +206,12 @@ private fun Picker(seat: Int) {
 
     val search = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    NavKey(Nav.Btn.B) { Lobby.go(LobbyScreen.Setup) }
-    NavKey(Nav.Btn.X) { if (preview != null || seat > 0) choose(seat, preview) }
+    NavKey(Nav.Btn.B) { Lobby.go(back) }
+    NavKey(Nav.Btn.X) { if (preview != null || seat > 0) choose(seat, preview, back) }
     Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            NavButton("‹ Back (B)", key = "back", outlined = true) { Lobby.go(LobbyScreen.Setup) }
-            Text(if (seat == 0) "Your deck" else "Deck for AI $seat", style = MaterialTheme.typography.titleMedium)
+            NavButton("‹ Back (B)", key = "back", outlined = true) { Lobby.go(back) }
+            Text(if (seat == 0) "Your deck" else "Seat ${seat + 1}: an AI's deck, or a friend", style = MaterialTheme.typography.titleMedium)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             OutlinedTextField(query, { query = it }, Modifier.weight(1f).focusRequester(search).nav("search") { search.requestFocus(); keyboard?.show() }, placeholder = { Text("Search name or commander") }, singleLine = true)
@@ -199,6 +225,10 @@ private fun Picker(seat: Int) {
             }
         }
         LazyColumn(Modifier.weight(1f)) {
+            if (seat > 0) item { DeckRow("friend", "A friend", "Joins from their own Commander Thor, on the same Wi-Fi or Tailscale", false) {
+                Lobby.friends.value = Lobby.friends.value + seat
+                Lobby.go(LobbyScreen.Setup)
+            } }
             if (seat > 0) item { DeckRow("random", "Random precon", "Picked when the game starts", preview == null) { Lobby.preview.value = null } }
             items(decks, key = { it.file.path }) { ref ->
                 val info = infos[ref.file]
@@ -207,7 +237,7 @@ private fun Picker(seat: Int) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             val p = preview
-            NavButton("Use this deck (X)", key = "use", enabled = p != null || seat > 0) { choose(seat, p) }
+            NavButton("Use this deck (X)", key = "use", enabled = p != null || seat > 0) { choose(seat, p, back) }
             if (p != null && !p.builtIn) ConfirmButton("Delete", "Tap again to delete", key = p) {
                 Decks.delete(p)
                 Lobby.seats.value = Lobby.seats.value.map { if (it == p) null else it }
@@ -218,9 +248,10 @@ private fun Picker(seat: Int) {
     }
 }
 
-private fun choose(seat: Int, ref: DeckRef?) {
+private fun choose(seat: Int, ref: DeckRef?, back: LobbyScreen = LobbyScreen.Setup) {
     Lobby.seats.value = Lobby.seats.value.toMutableList().also { it[seat] = ref }
-    Lobby.go(LobbyScreen.Setup)
+    Lobby.friends.value = Lobby.friends.value - seat
+    Lobby.go(back)
 }
 
 @Composable
@@ -292,6 +323,82 @@ private fun Import() {
                     color = if (r.problem == null) Good else Warn, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
+    }
+}
+
+@Composable
+private fun HostScreen() {
+    val seats by Net.seats.collectAsStateWithLifecycle()
+    val addresses = remember { Net.addresses() }
+    val cancel = { Net.close(); Lobby.go(LobbyScreen.Setup) }
+    NavKey(Nav.Btn.B, cancel)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Hosting", style = MaterialTheme.typography.titleLarge)
+        Text("Friends choose Join a game and type one of these addresses:", color = Ink.Muted, fontSize = 13.sp)
+        if (addresses.isEmpty()) Text("No network found. Connect to Wi-Fi or Tailscale.", color = Warn)
+        addresses.forEach { (kind, ip) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(ip, style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(200.dp))
+                Text(if (ip.startsWith("100.")) "Tailscale" else kind, color = Ink.Muted)
+            }
+        }
+        HorizontalDivider()
+        seats.forEachIndexed { i, s ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(when { i == 0 -> "You"; s.kind == forge.gamemodes.match.LobbySlotType.AI -> "AI $i"; else -> "Friend" },
+                    Modifier.width(64.dp), fontWeight = FontWeight.Bold)
+                Column(Modifier.weight(1f)) {
+                    when {
+                        s.kind == forge.gamemodes.match.LobbySlotType.OPEN -> Text("Waiting for a friend…", color = Ink.Muted)
+                        s.version != BuildConfig.VERSION_NAME -> Text("${s.name} runs Commander Thor ${s.version ?: "(checking…)"}; you run ${BuildConfig.VERSION_NAME}", color = Warn)
+                        else -> {
+                            Text(if (i == 0 || s.kind == forge.gamemodes.match.LobbySlotType.AI) s.deck.orEmpty() else "${s.name} · ${s.deck ?: "choosing a deck"}",
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (s.kind == forge.gamemodes.match.LobbySlotType.REMOTE && !s.ready) Text("Not ready", color = Ink.Muted, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NavButton("Start game", enabled = Net.canStart(seats)) { Lobby.go(LobbyScreen.Setup); Net.start() }
+            NavButton("Cancel (B)", key = "cancel", outlined = true, onClick = cancel)
+        }
+    }
+}
+
+@Composable
+private fun JoinScreen() {
+    val seats by Lobby.seats.collectAsStateWithLifecycle()
+    val hosts by Settings.hosts.collectAsStateWithLifecycle()
+    val status by Net.status.collectAsStateWithLifecycle()
+    var address by remember { mutableStateOf(hosts.firstOrNull().orEmpty()) }
+    val field = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val back = { Net.close(); Lobby.go(LobbyScreen.Setup) }
+    val mine = seats[0]
+    val join = { if (mine != null && address.isNotBlank()) { keyboard?.hide(); Settings.joined(address.trim()); Net.join(address, mine) } }
+    NavKey(Nav.Btn.B, back)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            NavButton("‹ Back (B)", key = "back", outlined = true, onClick = back)
+            Text("  Join a game", style = MaterialTheme.typography.titleMedium)
+        }
+        Row(Modifier.fillMaxWidth().nav("seat" to 0) { Lobby.go(LobbyScreen.Pick(0, LobbyScreen.Join)) }.clickable { Lobby.go(LobbyScreen.Pick(0, LobbyScreen.Join)) }.padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("Your deck", Modifier.width(96.dp), fontWeight = FontWeight.Bold)
+            Text(mine?.name ?: "Choose your deck", Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Change", color = MaterialTheme.colorScheme.primary)
+        }
+        OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth().focusRequester(field).nav("address") { field.requestFocus(); keyboard?.show() },
+            label = { Text("Host's address, as shown on their Hosting screen") }, singleLine = true,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri))
+        if (hosts.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            hosts.forEach { h -> NavButton(h, key = "host" to h, outlined = true) { address = h } }
+        }
+        val busy = status?.let { it.startsWith("Joined") || it.startsWith("Connecting") } == true
+        NavButton("Join", enabled = mine != null && address.isNotBlank() && !busy, onClick = join)
+        status?.let { Text(it, color = if (busy) Ink.Muted else Warn) }
     }
 }
 

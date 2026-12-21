@@ -412,6 +412,26 @@ host on the `thor` AVD, a client on a phone AVD, connected through the host's
      the protocol); a mismatch is refused with a message naming both versions.
    - Names: a player name setting (Forge needs one per seat), default the
      device name.
+
+   **Done 2026-12-21.** The deck picker for an AI seat offers *A friend*;
+   with one or more friend seats, Setup shows *Host game*, which opens the
+   Hosting screen (addresses, live seats, Start, Cancel). *Join a game* has
+   your deck, the address field and the last 4 addresses; the port is
+   Forge's 36743 unless typed. Names come from Settings (default: the
+   device's name) and are used only in network games; single-player keeps
+   "You". Versions: a joined device states its app version in Forge's
+   chat, and a different one gets refused with both versions named (Forge's
+   own check only warns, and reports "GIT" on Android). A joined device's
+   game screen opens when the game starts, not on connecting. When the host
+   quits or cancels, it tells joined devices ("The host ended the game."),
+   since Forge's client would otherwise keep trying to reconnect.
+
+   Checked on two emulators, all by controller except typing (the bottom
+   screen's keyboard doesn't take `adb input`, so the test hook sets the
+   name and a remembered address): host, join, the host's seat list
+   filling in, Start, both devices in the game with their names; a friend
+   leaving frees the seat; host quitting mid-game; a 0.2.9-test build
+   refused. Not checked: the Thor, Tailscale, two friend seats at once.
 4. **Playing over the network.** The joined device uses the same table and
    cockpit, seated at the bottom of its own table. While another human is
    thinking, the cockpit says whose decision it is ("Waiting for Sam: blockers").

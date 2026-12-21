@@ -127,7 +127,7 @@ object ForgeEngine {
                     null
                 }
                 "runBackgroundTask" -> { Thread(args[1] as Runnable, "forge-bg").start(); null }
-                "getNewGuiGame" -> ComposeGuiGame().also { g -> main.post { GameSession.attach(g) } } // network games (Net.kt) get their GUI here
+                "getNewGuiGame" -> ComposeGuiGame() // network games (Net.kt); shown once the game opens it
                 "hostMatch" -> CtMatch()
                 "getChoices" -> {
                     @Suppress("UNCHECKED_CAST")

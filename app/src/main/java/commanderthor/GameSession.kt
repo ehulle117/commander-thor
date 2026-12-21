@@ -93,6 +93,7 @@ object GameSession {
     /** Leaves the game. An unfinished game is stopped so the AI stops using the CPU. */
     fun quit() {
         SaveGame.delete() // quitting gives the game up; closing the app keeps it
+        Net.close() // leaves a friend's game, or ends the one you host
         match?.game?.let { if (!it.isGameOver) it.setGameOver(GameEndReason.Draw) }
         Prompts.cancel()
         match?.endCurrentGame()

@@ -43,6 +43,8 @@ class ComposeGuiGame : NetworkGuiGame() { // NetworkGuiGame: the same class also
         // as Forge's own apps do (a no-op in games we host). ponytail: changes mid-game reach the host next game.
         Settings.toForge()
         seedYieldStateOnHost()
+        // Network games (ours hosted or joined) get their screens now: Forge makes this GUI before the game exists.
+        if (GameSession.gui.value !== this) android.os.Handler(android.os.Looper.getMainLooper()).post { Lobby.go(LobbyScreen.Setup); GameSession.attach(this) }
         bump()
     }
     override fun showPromptMessage(playerView: PlayerView?, message: String?, card: CardView?) {
