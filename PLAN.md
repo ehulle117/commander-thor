@@ -20,7 +20,7 @@ Status: **Phase 6 done**; v0.2.0 released 2026-12-21 after controller-only games
 - Still works on a single-screen phone (both panes on one screen).
 
 **Non-goals for v1** (add only if wanted later)
-- Online or local multiplayer between humans (planned for later: Phase 6).
+- Online or local multiplayer between humans (planned for later: Phase 7, §11).
 - A deck builder beyond import plus basic edits (swap commander, add or remove cards).
 - Formats other than Commander.
 - Shipping card art inside the app (see §6).
@@ -167,7 +167,7 @@ Each phase ends with something runnable on the Thor.
 | 4 | **Dual-screen UX** | The board and hand layouts from §4, focus navigation with the controller, card zoom, Scryfall images with a cache. **Done 2026-12-20:** top screen: opponents in a row, turn/phase/stack strip, your battlefield, and the log (or a graveyard/exile list). Bottom screen: message, OK/Cancel/Quit, and your hand as card images. Controller focus is our own (`Nav.kt`): the two screens are separate windows, so Compose focus can't move between them. The D-pad (hat axis, left stick, or D-pad keys) moves to the nearest item and crosses screens at the edges. A selects, B cancels/backs out, X is OK/pass, Y zooms a card (image + rules text), L1/R1 jump to the top/bottom screen, Start jumps to Quit. Touching hides the focus ring. Images: Scryfall by set and collector number (falling back to the name), one request at a time, 120 ms apart, cached in the app cache; offline and tokens fall back to text tiles. Tested on the emulator with key events: lobby, deck picker, mulligan, coin toss, playing a land, casting and paying mana from the top screen, discard, graveyard panel, a reveal prompt, quitting. **Not tested:** anything on the Thor, including the hat D-pad and stick (the emulator can't inject axis motion), and the bottom display's real density. Known: in touch mode Android eats the first D-pad *key* to leave touch mode (the Thor's hat D-pad isn't a key, so it shouldn't apply there). Deferred: the "download images for my decks" button. |
 | 5 | **Polish** | Auto-yield and game speed, save and resume a game in progress, a single-screen layout for phones, a release APK on GitHub. **Done 2026-12-20:** Settings (lobby): *auto-pass when I can't respond* (Forge's no-actions auto-pass, on by default; it passes your own main phase too when nothing is castable, attacks still ask), *stop at opponents' end steps* (for instants), and *fast mode* (drops Forge's 200 ms step / 400 ms resolve pauses; AI thinking time is unchanged). Save/resume: saved whenever you have priority with an empty stack (in practice your main phases) using Forge's `GameState` board dump plus commander tax and commander damage; resumed from the lobby as a Puzzle-type game with Commander rules, which skips the coin toss and mulligans. Quit gives the game up; closing the app keeps it. Lost on resume: anything after your last main phase, "until end of turn" effects, delayed triggers, AI memory, players already out; manifested/cloaked cards come back plain face-down (Forge crashes restoring them). One screen: board and the bottom-screen panel side by side (60/40), the log hidden when the board is narrow. Release: `release.yml` publishes a signed APK on a `v*` tag, with the key from repository secrets. Tested on the emulator: resume after force-stop matched turn, life, hands, libraries, boards, commander tax and damage, then played on 24 turns; end-step stop; settings and phone layout with the controller. v0.1.0 published 2026-12-20, signer `CN=Commander Thor` (SHA-256 45:43:FB:29…83:2B). **Not tested:** anything on the Thor, a real phone. |
 | 6 | **Visual redesign** | The table on the top screen, your cockpit on the bottom: a theme of our own, card-image tiles, playable/legal highlighting, arrows for targets and attacks, and a bottom screen that explains each choice. Steps and checks in [§10](#10-phase-6-visual-redesign). |
-| 7 | **Human multiplayer** (later) | To be planned once v1 is done. |
+| 7 | **Human multiplayer** | 2–4 people on their own devices running Commander Thor, over the same Wi-Fi or Tailscale, with AI in the empty seats. Steps and checks in [§11](#11-phase-7-human-multiplayer). |
 
 ## 8. Risks and open questions
 
@@ -188,6 +188,11 @@ Each phase ends with something runnable on the Thor.
 1. **Opponents:** v1 is 3 AI only. Human multiplayer comes later, as a phase after Phase 5.
 2. **Engine:** Forge's engine with our own UI. Playing offline is a requirement, which rules out the XMage client.
 3. **Devices:** test on the AYN Thor only. Other devices rely on the single-screen fallback.
+
+**Phase 7 decisions (2026-12-21):** friends play on Commander Thor itself (not
+desktop Forge, not pass-and-play); devices reach each other on the same Wi-Fi or
+over Tailscale, with no server of ours and nothing opened to the internet; empty
+seats can be AI.
 
 ## 10. Phase 6: visual redesign
 
@@ -302,4 +307,85 @@ two games — one played to the end, lost on turn 44):
 - Launch focus: the first D-pad press on a fresh launch lands on Resume. (An
   earlier report of it landing on the "You" row came from the test sending
   R1 then Down.)
+
+## 11. Phase 7: human multiplayer
+
+**Goal:** one player hosts a 4-seat Commander game; 1–3 friends join from their
+own Android devices running Commander Thor; empty seats are AI. Everyone plays
+with the same table and cockpit UI they have in single-player.
+
+**How (Forge already has it):** Forge's desktop and mobile apps play online with
+Forge's own protocol: one device *hosts* (`FServerManager`, a Netty TCP server on
+port 36743) and runs the engine and the AI; the others *join* (`FGameClient`) and
+only draw views and send answers. Both Forge UIs do this by extending
+`NetworkGuiGame` instead of `AbstractGuiGame`, which is the class our
+`ComposeGuiGame` extends today. The server already handles seats and decks
+(`ServerGameLobby`), hidden hands (each client gets only its own player's
+views), a class allow-list for what it deserializes (`WireClassFilter`), and a
+300 s window to reconnect. So Phase 7 is mostly wiring and UI, not netcode.
+
+**The catch:** our UI reads engine internals that exist only on the device
+running the engine: 13 places use `PlayerControllerHuman.inputQueue`, the
+`Input*` classes (to tell targeting from attacking from blocking),
+`InputSelectTargets`' source by reflection, and the live `Combat` for
+declared blocks. A joined device has none of these. Those reads must move to
+what reaches every device: the prompt, the buttons, `Selection`, and the view
+objects (`CombatView`'s planned blockers, the stack's targets).
+
+**Steps** (each ends runnable; tested on two emulators on the Mac first, the
+host on the `thor` AVD, a client on a phone AVD, connected through the host's
+`10.0.2.2`/adb forwarding):
+
+1. **Spike: Netty in the APK.** Stop excluding `io.netty` (only the modules
+   Forge's net code uses, not `netty-all`), host a game on one emulator, join
+   from the other with a hard-coded address, reach the first mulligan on both.
+   Record the APK size, the host's heap with one remote player, and the time
+   from an answer on the client to the engine acting on it. Stop and rethink if
+   Netty or Java serialization fails on Android 13.
+2. **UI without engine internals.** Replace the 13 reads above with view data,
+   in single-player too, so there is one code path. The mode comes from the
+   `Selection` and buttons Forge sends (targets present = targeting; Forge's
+   attack/block prompts carry their own button labels); declared blocks from
+   `CombatView` planned blockers. Single-player must behave as in v0.2.0:
+   re-run the Phase 6 checks (highlights, targeting arrows, attack rows, block
+   rows) on the emulator.
+3. **Host and Join in the lobby.**
+   - *Host game:* the seat list gains a third kind of seat, *Open (a friend)*,
+     next to You and AI. The host sees its addresses to read out: Wi-Fi IP,
+     and Tailscale's `100.x` address when present. Start is enabled once every
+     open seat is filled; a friend who leaves the lobby frees the seat.
+   - *Join game:* type the host's address (the last few are remembered),
+     then pick your deck from your own library, precons or imports. The deck
+     goes to the host, which checks it the same way as for its own.
+   - Both devices must run the same app version (it pins the Forge version and
+     the protocol); a mismatch is refused with a message naming both versions.
+   - Names: a player name setting (Forge needs one per seat), default the
+     device name.
+4. **Playing over the network.** The joined device uses the same table and
+   cockpit, seated at the bottom of its own table. While another human is
+   thinking, the cockpit says whose decision it is ("Waiting for Sam: blockers").
+   Keep the screen on during a game. Host quits or drops: the game ends for
+   everyone with a message. A friend drops: their seat waits up to Forge's 300 s
+   to reconnect; after that, Forge's own handling (an AI takes over or they
+   lose, whichever 2.0.16 does — check it in this step and write it down).
+5. **Save and resume:** none for network games in this phase (the save is a
+   board dump on one device; reconnecting is the recovery). Single-player
+   save/resume stays as is.
+6. **Release v0.3.0** after a full game with two people: the Thor hosting, plus
+   one real second device over Wi-Fi, and one game joined over Tailscale.
+
+**Not in Phase 7:** desktop-Forge players, pass-and-play on one device, a relay
+or server on Tars, internet play through port forwarding, LAN auto-discovery
+(add Android NSD later if typing an address gets old), chat, spectators, turn
+timers.
+
+**Risks to check early:**
+
+| Risk | Check |
+|---|---|
+| Netty or Forge's Java serialization misbehaves on Android 13 / R8 | Step 1, before any UI work. Forge's mobile UI (`MatchController`) is built on the same net code, which suggests it works on Android; not yet verified. |
+| The host's heap and CPU: it runs the engine, the AI and the server | Step 1 measures heap; the full-game test watches AI turn times on the Thor as host. |
+| Reworking the mode detection breaks single-player | Step 2 re-runs the Phase 6 checks before any network code depends on it. |
+| A phone is the second device, so the single-screen layout gets its first real use | Test the joined device in the single-screen layout from step 4 on. |
+| Port 36743 blocked by the Wi-Fi (guest networks isolate clients) | The Join error names the address and port tried; Tailscale is the fallback. |
 
