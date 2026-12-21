@@ -33,6 +33,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -104,7 +107,7 @@ private fun Setup() {
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("New game", style = MaterialTheme.typography.titleLarge)
         seats.forEachIndexed { i, ref ->
-            Row(Modifier.fillMaxWidth().clickable { Lobby.go(LobbyScreen.Pick(i)) }.padding(vertical = 6.dp),
+            Row(Modifier.fillMaxWidth().nav("seat" to i) { Lobby.go(LobbyScreen.Pick(i)) }.clickable { Lobby.go(LobbyScreen.Pick(i)) }.padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(if (i == 0) "You" else "AI $i", Modifier.width(56.dp), fontWeight = FontWeight.Bold)
                 Column(Modifier.weight(1f)) {
@@ -115,8 +118,8 @@ private fun Setup() {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button({ GameSession.start(seats[0]!!, seats.drop(1)) }, enabled = seats[0] != null) { Text("Start game") }
-            OutlinedButton({ Lobby.go(LobbyScreen.Import) }) { Text("Import a deck") }
+            NavButton("Start game", enabled = seats[0] != null) { GameSession.start(seats[0]!!, seats.drop(1)) }
+            NavButton("Import a deck", outlined = true) { Lobby.go(LobbyScreen.Import) }
         }
     }
 }
@@ -136,31 +139,36 @@ private fun Picker(seat: Int) {
             colors.all { info?.colors?.contains(it) == true }
     }
 
+    val search = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    NavKey(Nav.Btn.B) { Lobby.go(LobbyScreen.Setup) }
+    NavKey(Nav.Btn.X) { if (preview != null || seat > 0) choose(seat, preview) }
     Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton({ Lobby.go(LobbyScreen.Setup) }) { Text("‹ Back") }
+            NavButton("‹ Back (B)", key = "back", outlined = true) { Lobby.go(LobbyScreen.Setup) }
             Text(if (seat == 0) "Your deck" else "Deck for AI $seat", style = MaterialTheme.typography.titleMedium)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            OutlinedTextField(query, { query = it }, Modifier.weight(1f), placeholder = { Text("Search name or commander") }, singleLine = true)
+            OutlinedTextField(query, { query = it }, Modifier.weight(1f).focusRequester(search).nav("search") { search.requestFocus(); keyboard?.show() }, placeholder = { Text("Search name or commander") }, singleLine = true)
             "WUBRG".forEach { c ->
                 val on = c in colors
-                Box(Modifier.background(if (on) MaterialTheme.colorScheme.primary else Color.DarkGray, MaterialTheme.shapes.small)
-                    .clickable { colors = if (on) colors.replace(c.toString(), "") else colors + c }.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                val toggle = { colors = if (on) colors.replace(c.toString(), "") else colors + c }
+                Box(Modifier.nav("color" to c, onActivate = toggle).background(if (on) MaterialTheme.colorScheme.primary else Color.DarkGray, MaterialTheme.shapes.small)
+                    .clickable(onClick = toggle).padding(horizontal = 10.dp, vertical = 8.dp)) {
                     Text(c.toString(), color = if (on) Color.Black else Color.White, fontWeight = FontWeight.Bold)
                 }
             }
         }
         LazyColumn(Modifier.weight(1f)) {
-            if (seat > 0) item { DeckRow("Random precon", "Picked when the game starts", preview == null) { Lobby.preview.value = null } }
+            if (seat > 0) item { DeckRow("random", "Random precon", "Picked when the game starts", preview == null) { Lobby.preview.value = null } }
             items(decks, key = { it.file.path }) { ref ->
                 val info = infos[ref.file]
-                DeckRow((if (ref.builtIn) "" else "★ ") + ref.name, info?.let(::subtitle) ?: "", ref == preview) { Lobby.preview.value = ref }
+                DeckRow(ref.file.path, (if (ref.builtIn) "" else "★ ") + ref.name, info?.let(::subtitle) ?: "", ref == preview) { Lobby.preview.value = ref }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             val p = preview
-            Button({ choose(seat, p) }, enabled = p != null || seat > 0) { Text("Use this deck") }
+            NavButton("Use this deck (X)", key = "use", enabled = p != null || seat > 0) { choose(seat, p) }
             if (p != null && !p.builtIn) ConfirmButton("Delete", "Tap again to delete", key = p) {
                 Decks.delete(p)
                 Lobby.seats.value = Lobby.seats.value.map { if (it == p) null else it }
@@ -177,8 +185,8 @@ private fun choose(seat: Int, ref: DeckRef?) {
 }
 
 @Composable
-private fun DeckRow(title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth()
+private fun DeckRow(key: Any, title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().nav(key, onActivate = onClick)
         .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
         .clickable(onClick = onClick).padding(vertical = 6.dp, horizontal = 6.dp)) {
         Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -194,48 +202,53 @@ private fun Import() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val nameField = remember { FocusRequester() }
+    val textField = remember { FocusRequester() }
+    val back = { Lobby.importResult.value = null; Lobby.go(LobbyScreen.Setup) }
+    NavKey(Nav.Btn.B, back)
 
     Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton({ Lobby.importResult.value = null; Lobby.go(LobbyScreen.Setup) }) { Text("‹ Back") }
+            NavButton("‹ Back (B)", key = "back", outlined = true, onClick = back)
             Text("Import a deck", style = MaterialTheme.typography.titleMedium)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton({
+            NavButton("Paste", outlined = true) {
                 val clip = context.getSystemService(ClipboardManager::class.java).primaryClip
                 Lobby.importText.value = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
                 Lobby.importResult.value = null
-            }) { Text("Paste") }
-            OutlinedButton({ Lobby.openFile?.invoke() }) { Text("Open file…") }
-            OutlinedTextField(name, { Lobby.importName.value = it }, Modifier.weight(1f), label = { Text("Deck name") }, singleLine = true)
+            }
+            NavButton("Open file…", outlined = true) { Lobby.openFile?.invoke() }
+            OutlinedTextField(name, { Lobby.importName.value = it }, Modifier.weight(1f).focusRequester(nameField).nav("name") { nameField.requestFocus(); keyboard?.show() }, label = { Text("Deck name") }, singleLine = true)
         }
-        OutlinedTextField(text, { Lobby.importText.value = it; Lobby.importResult.value = null }, Modifier.fillMaxWidth().weight(1f),
+        OutlinedTextField(text, { Lobby.importText.value = it; Lobby.importResult.value = null }, Modifier.fillMaxWidth().weight(1f).focusRequester(textField).nav("text") { textField.requestFocus(); keyboard?.show() },
             placeholder = { Text("1 Sol Ring\n1 Command Tower\n…\nOne card per line. A \"Commander\" header line marks the commander.") },
             textStyle = MaterialTheme.typography.bodySmall)
         val r = result
         if (r == null) {
-            Button({
+            NavButton(if (busy) "Checking…" else "Check deck", key = "check", enabled = text.isNotBlank() && !busy) {
                 busy = true
                 scope.launch {
                     Lobby.importResult.value = withContext(Dispatchers.Default) { Decks.import(text, name) }
                     busy = false
                 }
-            }, enabled = text.isNotBlank() && !busy) { Text(if (busy) "Checking…" else "Check deck") }
+            }
         } else {
             if (r.commanderChoices.isNotEmpty()) {
                 Text("No commander found. Choose one:", color = Warn)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    r.commanderChoices.take(6).forEach { c ->
-                        OutlinedButton({ Lobby.importResult.value = Decks.chooseCommander(r, c) }) { Text(c.name, maxLines = 1, fontSize = 12.sp) }
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    r.commanderChoices.take(8).forEach { c ->
+                        NavButton(c.name, key = "cmd" to c.name, outlined = true) { Lobby.importResult.value = Decks.chooseCommander(r, c) }
                     }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button({
+                NavButton("Save and use", key = "save", enabled = r.deck.commanders.isNotEmpty()) {
                     val ref = Decks.save(r.deck, name)
                     Lobby.importText.value = ""; Lobby.importName.value = ""; Lobby.importResult.value = null
                     choose(0, ref)
-                }, enabled = r.deck.commanders.isNotEmpty()) { Text("Save and use") }
+                }
                 Text(if (r.problem == null) "Commander-legal" else "Not legal: ${r.problem}",
                     color = if (r.problem == null) Good else Warn, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
@@ -248,10 +261,12 @@ private fun Import() {
  * screen (a Presentation window), so confirmations happen in place. A new [key] resets it.
  */
 @Composable
-fun ConfirmButton(label: String, confirmLabel: String, key: Any? = null, onConfirm: () -> Unit) {
+fun ConfirmButton(label: String, confirmLabel: String, key: Any? = null, navKey: Any = label, onConfirm: () -> Unit) {
     var armed by remember(key) { mutableStateOf(false) }
-    if (armed) Button({ armed = false; onConfirm() }, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Bad)) { Text(confirmLabel) }
-    else OutlinedButton({ armed = true }) { Text(label) }
+    val click = { if (armed) { armed = false; onConfirm() } else armed = true }
+    val m = Modifier.nav(navKey, onActivate = click)
+    if (armed) Button(click, m, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Bad)) { Text(confirmLabel) }
+    else OutlinedButton(click, m) { Text(label) }
 }
 
 // ---------------------------------------------------------------- top screen

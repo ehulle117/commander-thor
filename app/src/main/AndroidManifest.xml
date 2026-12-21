@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- largeHeap: an AI-only game peaked at 367 MB (Phase 0); the default limit is 256 MB. -->
+    <!-- Only for card images from Scryfall; the game itself is offline. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application android:label="Commander Thor" android:largeHeap="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".MainActivity" android:exported="true"

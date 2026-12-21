@@ -9,7 +9,7 @@ import android.util.Log
 /**
  * Lets a developer drive a game from a computer, for testing without touching the device:
  *   adb shell am broadcast -a commanderthor.TEST --es c "card:Island"
- * Commands: start:<deck>, ok, cancel, card:<name>, player:<name>, answer:<n,n,...|null>, text:<s>, state,
+ * Commands: start:<deck>, ok, cancel, card:<name>, player:<name>, answer:<n,n,...|null>, text:<s>, state, nav (controller focus),
  * import:<decklist with \\n between lines> (saves it as "Test import"), check (legality of every deck).
  * Prompts and board state are written to logcat under the tag "CT".
  * Only the adb shell (and the system) can send it: the receiver requires android.permission.DUMP.
@@ -57,6 +57,7 @@ object TestHook : BroadcastReceiver() {
                 })
             "text" -> Prompts.answer(arg)
             "state" -> logState()
+            "nav" -> Log.i(TAG, "NAV ${Nav.describe()}")
             "check" -> Thread { // legality of every deck, off the main thread
                 val bad = Decks.all().mapNotNull { ref -> Decks.problem(Decks.load(ref))?.let { "${ref.name}: $it" } }
                 Log.i(TAG, "CHECK ${Decks.all().size} decks, ${bad.size} with problems")
