@@ -72,16 +72,18 @@ object TestHook : BroadcastReceiver() {
     fun logState() {
         val b = GameSession.board.value ?: run { Log.i(TAG, "no game"); return }
         val g = GameSession.gui.value
-        Log.i(TAG, "turn ${b.turn} ${b.phase} | prompt: ${g?.prompt?.value?.replace('\n', ' ')} | buttons: ${g?.buttons?.value}")
+        Log.i(TAG, "turn ${b.turn} ${b.activeName}: ${b.phase} mode=${b.mode} | prompt: ${g?.prompt?.value?.replace('\n', ' ')} | buttons: ${g?.buttons?.value}")
         b.players.forEach { p ->
             Log.i(TAG, "${p.name} life ${p.life} ${p.counters} hand ${p.hand} lib ${p.library} | " +
                 (p.command + p.permanents + p.lands).joinToString { c ->
                     (if (c.count > 1) "${c.count}x " else "") + c.name + (if (c.stats.isNotEmpty()) " [${c.stats}]" else "") +
-                        (if (c.tapped) " (T)" else "") + (if (c.selectable) " *" else "") + (if (c.attacking) " ATK" else "")
+                        (if (c.tapped) " (T)" else "") + (if (c.selectable) " *" else "") + (if (c.attacking) " ATK" else "") + (if (c.actionable) " +" else "")
                 })
-            p.commanderInfo.forEach { Log.i(TAG, "  cmd: $it") }
+            p.commanders.forEach { Log.i(TAG, "  cmd: ${it.card.name} tax ${it.tax} zone ${it.card.view.zone}") }
+            p.damageTaken.forEach { Log.i(TAG, "  cmd dmg: $it") }
         }
-        Log.i(TAG, "hand: " + b.hand.joinToString { it.name + if (it.selectable) " *" else "" })
+        Log.i(TAG, "hand: " + b.hand.joinToString { it.name + (if (it.selectable) " *" else "") + (if (it.actionable) " +" else "") })
+        if (b.combat.isNotEmpty()) Log.i(TAG, "combat: " + b.combat.joinToString { "${it.attacker.name} -> ${it.defender?.name} blocked by ${it.blockers.joinToString { b -> b.name }}" })
         if (b.stack.isNotEmpty()) Log.i(TAG, "stack: " + b.stack.joinToString(" | ") { it.text })
         Prompts.current.value?.let { Log.i(TAG, "PENDING ${it.toString().replace('\n', ' ')}") }
         if (b.gameOver) Log.i(TAG, "GAME OVER winner=${b.winner}")

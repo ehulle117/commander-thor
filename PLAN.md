@@ -5,7 +5,7 @@ opponents), designed for the AYN Thor's two screens and usable on other
 dual-screen Android handhelds. Users can import their own decklists and pick
 from a built-in library of Commander precons.
 
-Status: **Phase 5 done** (2026-12-20); Phase 6 (visual redesign) planned. v0.1.1 is [released](https://github.com/ehulle117/commander-thor/releases/tag/v0.1.1), signed with the release key; tested on the Thor by injected controller input (2026-12-20). v1 is feature-complete. Phase 0 results are in [spikes/phase0/README.md](spikes/phase0/README.md).
+Status: **Phase 6 steps 1–6 built** (2026-12-21, emulator-tested); v0.2.0 waits on a controller-only game on the Thor. v0.1.1 is [released](https://github.com/ehulle117/commander-thor/releases/tag/v0.1.1), signed with the release key; tested on the Thor by injected controller input (2026-12-20). v1 is feature-complete. Phase 0 results are in [spikes/phase0/README.md](spikes/phase0/README.md).
 
 ---
 
@@ -227,16 +227,27 @@ controller, and keeps the phone (single-screen) layout working.
    (already cached by `Images.kt`), colour band, power/toughness badge, tapped
    cards turned sideways, a mark for summoning sickness, counters. Lands
    grouped as chips with "N untapped of M". Text-only fallback when offline.
+   **Done 2026-12-21, changed:** board tiles are text (colour band, name,
+   status, P/T badge), not images, as in the mockups: at the table's size an
+   image is unreadable, and it avoids ~40 Scryfall fetches. Tapped tiles tilt
+   and fade. Images stay on hand cards, the details panel and the Y view.
 3. **Top screen: the table.** Opponent panels (life large, hand, library,
    graveyard, commander tax, their board), a turn bar with all seven phases
    and the stack, your board with the command zone showing the cost to cast
    your commander now (base + tax). The log moves to the bottom screen.
+   **Done 2026-12-21.** Forge's commander view keeps a stale zone once the
+   commander leaves the command zone, so that case shows "next cast N" only.
 4. **Bottom screen: the cockpit.** The prompt as a context line, a headline
    and buttons named by Forge's button text with their controller letter.
    Playable cards in teal from Forge's `getActionableCards` (behind
    `UI_SHOW_ACTIONABLE_HIGHLIGHTS`), the rest dimmed. A details panel that
    follows focus replaces the Y zoom (Y then opens a full-screen view). Tabs
    for Hand, Log, Graveyard and Exile on L2/R2.
+   **Done 2026-12-21.** Highlights come from Forge's own selection
+   (`isActionable`, filled when the pref is on); `setSelection` now bumps the
+   board. Playable cards sort first in the hand. Forge's priority status text
+   ("Priority: You Turn: 3 …") is replaced by a plain headline. The details
+   panel shows on screens 480dp wide or more (the Thor), not on a phone.
 5. **Targeting.** While a prompt asks for targets: legal targets glow teal on
    the table and everything else dims; the bottom screen lists the legal
    targets by player (the D-pad works in either place) and the buttons name
@@ -244,6 +255,9 @@ controller, and keeps the phone (single-screen) layout working.
    a dotted arrow from the source to the focused target, and each stack item
    draws arrows to its targets (`StackItemView.getTargetCards/Players`). Arrow
    ends come from the rectangles `Nav.kt` already records for every target.
+   **Done 2026-12-21**, except buttons named for the result: they keep
+   Forge's labels. A spell cast from your hand draws its arrow from your own
+   panel.
 6. **Combat.** Declaring attackers: one row per creature on the bottom
    screen, A toggles it, left/right picks the player it attacks (Forge's
    `InputAttack`: select the defender, then the creature), Y sends everything
@@ -252,17 +266,23 @@ controller, and keeps the phone (single-screen) layout working.
    `CombatView`. Blocking on opponents' turns uses the same rows (Forge's
    `InputBlock`: select the attacker, then your blocker), with arrows back to
    the attacker.
+   **Done 2026-12-21**, except Y "everything at one player": Forge's B
+   (Alpha strike) already does that for the chosen player. Forge doesn't
+   refresh its combat view during declaration, so our combat picks call
+   `updateCombatForView` themselves.
 7. **Release v0.2.0** after a full game on the Thor with the controller only.
 
-**To confirm while building** (not yet checked):
+**Checked while building** (emulator, 2026-12-21, injected controller input):
 
-- `getActionableCards` lives on `PlayerControllerHuman`; we need a path to it
-  from `ComposeGuiGame`, and its cost per priority (Forge budgets 50–1500 ms).
-- Reassigning an attacker to a different player through `InputAttack` (the
-  source suggests selecting the new defender, then the attacker).
-- Blocking has never been tested with a real block (Phase 2 note).
-- Image tiles on the opponents' boards: memory and Scryfall request volume
-  with ~40 permanents on the table (the cache holds 60 bitmaps).
-- The Thor's real bottom-screen density, and the hat D-pad, are still
-  untested on the device.
+- Playable highlights: no separate path needed; turning on
+  `UI_SHOW_ACTIONABLE_HIGHLIGHTS` makes Forge fill `isActionable`. Lands that
+  can pay light up during payment too.
+- Reassigning an attacker: works (pick the new player, then the attacker).
+- Targeting from the list and on the table, and the stack's target arrows.
+- Blocking: the rows listed the attackers and Forge accepted the picks, but
+  the screen didn't show the block (stale combat view). Fixed by refreshing
+  the view after each pick; **the fix is not yet re-tested**, since no later
+  AI attack gave a legal block. Test it on the Thor.
+- Still untested on the Thor: steps 2–6, the real bottom-screen density, the
+  hat D-pad, and L2/R2 (the Thor's triggers may not send these key codes).
 

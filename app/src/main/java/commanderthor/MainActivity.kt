@@ -141,6 +141,8 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_BUTTON_L1 -> Nav.switchTo(Nav.Screen.Top)
             KeyEvent.KEYCODE_BUTTON_R1 -> Nav.switchTo(Nav.Screen.Bottom)
             KeyEvent.KEYCODE_BUTTON_START -> Nav.press(Nav.Btn.Start)
+            KeyEvent.KEYCODE_BUTTON_L2 -> Nav.press(Nav.Btn.L2)
+            KeyEvent.KEYCODE_BUTTON_R2 -> Nav.press(Nav.Btn.R2)
         }
         return true
     }

@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -35,12 +36,14 @@ object Nav {
     enum class Screen { Top, Bottom }
     enum class Dir { Up, Down, Left, Right }
     /** Buttons a screen can claim with [NavKey]. A, Y and the D-pad are handled by focus itself. */
-    enum class Btn { B, X, Start }
+    enum class Btn { B, X, Start, L2, R2 }
 
     class Target(val screen: Screen) {
         var rect = Rect.Zero
         var activate: () -> Unit = {}
         var zoom: (() -> Unit)? = null
+        /** Left/right on this element change it (-1/+1) instead of moving focus. */
+        var side: ((Int) -> Unit)? = null
         var bring: BringIntoViewRequester? = null
     }
 
@@ -57,7 +60,14 @@ object Nav {
         private set
     private var lastRect = Rect.Zero
 
+    /** Bumped when an element moves, so overlays drawn from [rect] redraw. */
+    var layoutVersion by mutableIntStateOf(0)
+        private set
+
     fun register(key: Any, t: Target) { targets[key] = t }
+    /** Where [key] is on [screen], in that window's pixels. */
+    fun rect(key: Any, screen: Screen): Rect? = targets[key]?.takeIf { it.screen == screen }?.rect?.takeIf { it.width > 0f }
+    fun moved() { layoutVersion++ }
     fun unregister(key: Any, t: Target) { if (targets[key] === t) targets.remove(key) }
 
     fun claim(btn: Btn, owner: Any, action: () -> Unit) { keys.getOrPut(btn) { mutableListOf() } += owner to action }
@@ -90,6 +100,7 @@ object Nav {
     fun move(d: Dir) {
         if (!show()) return
         val cur = current()
+        cur?.side?.let { if (d == Dir.Left || d == Dir.Right) return it(if (d == Dir.Left) -1 else 1) }
         val from = cur?.rect ?: lastRect
         val here = onScreen(screen).filter { it.value !== cur }
         val best = here.filter { inDirection(from, it.value.rect, d) }.minByOrNull { score(from, it.value.rect, d) }
@@ -160,12 +171,14 @@ private val FocusRing = Ink.Focus
  * Makes this element reachable with the controller: A runs [onActivate], Y runs [onZoom].
  * [key] must be unique among what's on screen. A disabled element isn't registered.
  */
-fun Modifier.nav(key: Any, enabled: Boolean = true, onZoom: (() -> Unit)? = null, onActivate: () -> Unit): Modifier = composed {
+fun Modifier.nav(key: Any, enabled: Boolean = true, onZoom: (() -> Unit)? = null, onSide: ((Int) -> Unit)? = null,
+                 onActivate: () -> Unit): Modifier = composed {
     val screen = LocalNavScreen.current
     val bring = remember { BringIntoViewRequester() }
     val target = remember(key, screen) { Nav.Target(screen) }
     target.activate = rememberUpdatedState(onActivate).value
     target.zoom = onZoom
+    target.side = onSide
     target.bring = bring
     DisposableEffect(key, screen, enabled) {
         if (enabled) Nav.register(key, target)
@@ -173,7 +186,7 @@ fun Modifier.nav(key: Any, enabled: Boolean = true, onZoom: (() -> Unit)? = null
     }
     val ring = enabled && Nav.visible && Nav.focused == key && Nav.screen == screen
     bringIntoViewRequester(bring)
-        .onGloballyPositioned { target.rect = Rect(it.positionInWindow(), it.size.toSize()) } // unclipped, so scrolled-away items stay reachable
+        .onGloballyPositioned { val r = Rect(it.positionInWindow(), it.size.toSize()); if (r != target.rect) { target.rect = r; Nav.moved() } } // unclipped, so scrolled-away items stay reachable
         .then(if (ring) Modifier.border(3.dp, FocusRing, RoundedCornerShape(6.dp)) else Modifier)
 }
 

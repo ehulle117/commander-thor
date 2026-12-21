@@ -37,5 +37,6 @@ object Settings {
         prefs.setPref(FPref.YIELD_AUTO_PASS_NO_ACTIONS, autoPass.on.value)
         prefs.setPref(FPref.YIELD_SKIP_PHASE_DELAY, fast.on.value)
         prefs.setPref(FPref.YIELD_SKIP_RESOLVE_DELAY, fast.on.value)
+        prefs.setPref(FPref.UI_SHOW_ACTIONABLE_HIGHLIGHTS, true) // playable cards lit in the hand (Phase 6)
     }
 }

@@ -57,6 +57,8 @@ class ComposeGuiGame : AbstractGuiGame() {
     override fun updateManaPool(manaPoolUpdate: Iterable<PlayerView>?) = bump()
     override fun refreshField() = bump()
     override fun showCombat() = bump()
+    // Targets, picks and playable cards: Forge doesn't send an update for these.
+    override fun setSelection(next: forge.gamemodes.match.Selection) { super.setSelection(next); bump() }
     override fun finishGame() { gameOver.value = true; bump() }
 
     // ponytail: no art, sounds or animations yet (Phase 4): these have nothing to show.
